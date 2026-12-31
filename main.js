@@ -24,7 +24,7 @@ addEventListener('DOMContentLoaded', async () => {
     const run = fn => { e.preventDefault(); fn(); };
     if (mod && k === 'o') return run(() => pick(false)); if (!open) return;
     if (mod && k === 's') return run(() => save()); if (mod && k === 'p') return run(() => printPdf()); if (mod && k === 'f') return run(() => Finder.open());
-    if (mod && (k === '=' || k === '+')) return run(() => Viewer.zoom(Viewer.scale * 1.2)); if (mod && k === '-') return run(() => Viewer.zoom(Viewer.scale / 1.2)); if (mod && k === '0') return run(() => $('zVal').click());
+    if (mod && (k === '=' || k === '+')) return run(() => Viewer.zoom(Viewer.scale * 1.2)); if (mod && k === '-') return run(() => Viewer.zoom(Viewer.scale / 1.2)); if (mod && k === '0') return run(() => Viewer.real());
     if (typing) return;
     if (mod && k === 'z') return run(e.shiftKey ? redo : undo); if (mod && k === 'y') return run(redo); if (mod && k === 'a' && org) return run(() => $('oAll').click()); if (mod || e.altKey) return;
     if (k === 'delete' || k === 'backspace') return run(() => org ? Organizer.remove() : Items.remove());
