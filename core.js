@@ -145,7 +145,7 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
 async function start(pages, name, forms = {}, marks = {}) {
   doc = { pages, forms, ...marks }; past = []; future = []; current = snap(); clean = current;
   docName = name; $('fname').value = name;
-  document.body.classList.remove('empty'); setView('read'); $('toast').classList.remove('on');
+  Focus.set(false); document.body.classList.remove('empty'); setView('read'); $('toast').classList.remove('on');
   Items.dropSelection(); Items.setTool('select'); Viewer.reset(); Organizer.reset(); afterChange();
 }
 function setView(v) {

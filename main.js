@@ -1,12 +1,12 @@
 /* Arranque, botones y atajos. */
 const Main = { append: false };
 addEventListener('DOMContentLoaded', async () => {
-  Touch.init(); Viewer.init(); Items.init(); Signature.init(); Organizer.init(); Finder.init(); Marks.init(); Stamps.init(); Notes.init(); Menu.init(); Ask.init();
+  Touch.init(); Viewer.init(); Items.init(); Signature.init(); Organizer.init(); Finder.init(); Marks.init(); Stamps.init(); Notes.init(); Menu.init(); Ask.init(); Focus.init();
   const ready = Main.ready = Metrics.init();
-  const pick = append => { Main.append = append; $('fileIn').click(); };
+  const pick = append => { const go = () => { Main.append = append; $('fileIn').click(); }; append ? go() : Home.leave(go); };
   $('bOpen').onclick = $('sOpen').onclick = () => pick(false);
   $('fileIn').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await ready; openFiles(f, { append: Main.append }); };
-  $('sDemo').onclick = async () => { await ready; openFiles([new File([await samplePdf()], 'Ejemplo OKPDF.pdf')]); };
+  $('sDemo').onclick = () => Home.leave(async () => { await ready; openFiles([new File([await samplePdf()], 'Ejemplo OKPDF.pdf')]); });
   $('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bSave').onclick = () => save(); $('bWord').onclick = saveWord;
   $('bRead').onclick = () => setView('read'); $('bOrg').onclick = () => setView('org');
   $('fname').onchange = e => { docName = e.target.value.trim().replace(/\.pdf$/i, '') || docName; e.target.value = docName; Store.saveState(); };
@@ -16,19 +16,20 @@ addEventListener('DOMContentLoaded', async () => {
   addEventListener('dragenter', e => { if (hasFiles(e)) { depth++; document.body.classList.add('dragging'); } });
   addEventListener('dragleave', e => { if (hasFiles(e) && --depth <= 0) { depth = 0; document.body.classList.remove('dragging'); } });
   addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
-  addEventListener('drop', async e => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; document.body.classList.remove('dragging'); const f = [...e.dataTransfer.files]; await ready; openFiles(f, { append: doc.pages.length > 0 }); });
+  addEventListener('drop', async e => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; document.body.classList.remove('dragging'); const f = [...e.dataTransfer.files]; await ready; Home.open() ? openFiles(f, { append: true }) : Home.leave(() => openFiles(f)); });
 
   addEventListener('keydown', e => {
     if (document.querySelector('dialog[open]') || !$('busy').hidden) return;
-    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !/checkbox|radio/.test(e.target.type), mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), open = doc.pages.length > 0, org = document.body.classList.contains('organizing');
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !/checkbox|radio/.test(e.target.type), mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), open = Home.open(), org = document.body.classList.contains('organizing');
     const run = fn => { e.preventDefault(); fn(); };
     if (mod && k === 'o') return run(() => pick(false)); if (!open) return;
     if (mod && k === 's') return run(() => save()); if (mod && k === 'p') return run(() => printPdf()); if (mod && k === 'f') return run(() => Finder.open());
     if (mod && (k === '=' || k === '+')) return run(() => Viewer.zoom(Viewer.scale * 1.2)); if (mod && k === '-') return run(() => Viewer.zoom(Viewer.scale / 1.2)); if (mod && k === '0') return run(() => Viewer.real());
     if (typing) return;
     if (mod && k === 'z') return run(e.shiftKey ? redo : undo); if (mod && k === 'y') return run(redo); if (mod && k === 'a' && org) return run(() => $('oAll').click()); if (mod || e.altKey) return;
-    if (k === 'delete' || k === 'backspace') return run(() => org ? Organizer.remove() : Items.remove());
+    if (k === 'delete' || k === 'backspace') return run(() => Focus.on || (org ? Organizer.remove() : Items.remove()));
     if (org) return;
+    if (Focus.on) { const d = { arrowleft: -1, pageup: -1, arrowright: 1, pagedown: 1 }[k]; if (k === 'escape') run(() => $('find').hidden ? Focus.set(false) : Finder.close()); else if (d) run(() => Viewer.go(Viewer.cur + d)); return; }
     if (k === 'escape') return run(() => { Items.setTool('select'); Items.dropSelection(); });
     const step = e.shiftKey ? 10 : 1, d = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] }[k]; if (d && Items.sel) return run(() => Items.nudge(...d));
     if (k === 'pagedown') return run(() => Viewer.go(Viewer.cur + 1)); if (k === 'pageup') return run(() => Viewer.go(Viewer.cur - 1));

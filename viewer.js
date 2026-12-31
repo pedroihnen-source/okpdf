@@ -22,8 +22,11 @@ const Viewer = {
   /* Todo PDF se abre al 100% y se queda así hasta que la persona cambia el tamaño. Si la hoja no cabe por poco, se centra (solo se cortan los márgenes); si no, se parte por su borde izquierdo */
   isReal() { return Math.abs(this.scale - 96 / 72) < .005; },
   real() {
-    this.fit = false; this.setScale(96 / 72); const v = $('viewer'), w = this.views.get(doc.pages[this.cur]?.id); if (!w) return;
-    const r = w.el.getBoundingClientRect(), b = v.getBoundingClientRect(); if (r.width > b.width) v.scrollLeft += r.left - b.left + (r.width - b.width < r.width * .2 ? (r.width - b.width) / 2 : -8);
+    this.fit = false; this.setScale(96 / 72); this.place();
+  },
+  place() {
+    const v = $('viewer'), w = this.views.get(doc.pages[this.cur]?.id); if (!w) return;
+    const r = w.el.getBoundingClientRect(), b = v.getBoundingClientRect(); v.scrollLeft += r.left - b.left + (r.width - b.width < r.width * .2 ? (r.width - b.width) / 2 : -8);
   },
   fitWidth() {
     const room = $('viewer').clientWidth - (innerWidth <= 720 ? 16 : 36); if (room < 50 || !doc.pages.length) return;
@@ -70,7 +73,7 @@ const Viewer = {
     while (lo < hi) { const m = (lo + hi) >> 1; this.views.get(doc.pages[m].id).el.getBoundingClientRect().bottom < mid ? lo = m + 1 : hi = m; }
     if (lo === this.cur && !force) return; this.cur = lo;
     if (document.activeElement !== $('pnum') || force) $('pnum').value = lo + 1;
-    $('bPrev').disabled = lo === 0; $('bNext').disabled = lo === doc.pages.length - 1;
+    $('fNum').textContent = lo + 1 + ' de ' + doc.pages.length; $('bPrev').disabled = lo === 0; $('bNext').disabled = lo === doc.pages.length - 1;
     for (const [id, t] of this.thumbs) { const on = id === doc.pages[lo]?.id; if (on !== (t.getAttribute('aria-current') === 'true')) { t.setAttribute('aria-current', on); if (on) { const b = $('thumbs'), y = t.offsetTop; if (y < b.scrollTop || y + t.offsetHeight > b.scrollTop + b.clientHeight) b.scrollTop = y - 40; } } }
   },
   go(i, yFrac = 0) {

@@ -110,6 +110,12 @@ body:not(.empty) main::before{content:"";position:absolute;inset:0 0 auto;height
 #bar{color-scheme:dark;position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--night);color:#f3f3f6;border-radius:99px;box-shadow:0 0 0 1px #ffffff24,0 14px 34px -8px #00000080;display:flex;align-items:center;padding:4px 6px;z-index:20;max-width:calc(100vw - 20px)}
 #bar button{padding:0 9px;border-radius:99px}#zVal{width:60px;justify-content:center;font-variant-numeric:tabular-nums}
 #bar label{white-space:nowrap}#pnum{width:44px;height:32px;text-align:center;border:1px solid #ffffff3d;border-radius:10px;background:#ffffff14;font-weight:650}
+/* Modo de lectura: solo la hoja y una barrita para salir */
+#focusBar{display:none;color-scheme:dark;position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;align-items:center;gap:2px;padding:4px;border-radius:99px;background:var(--night);color:#f3f3f6;box-shadow:0 0 0 1px #ffffff24,0 14px 34px -8px #00000080;white-space:nowrap;transition:opacity .4s}
+#focusBar.calm:not(:focus-within){opacity:.6}#focusBar button{border-radius:99px;padding:0 14px}#focusBar button:where(.mouse *):hover{background:#ffffff1f}#fNum{padding:0 8px;font-variant-numeric:tabular-nums;color:#c9ccd8;font-size:14px}
+body.focusing :is(#top,#tools,#side,#bar,#hint){display:none!important}body.focusing #focusBar{display:flex}
+body.focusing{background:var(--night);padding-top:env(safe-area-inset-top)}body.focusing main{background:var(--desk)}
+body.focusing .ov :is(.it,.hd){pointer-events:none!important}body.focusing #find{top:calc(12px + env(safe-area-inset-top))!important}
 #find{position:absolute;right:16px;top:148px;z-index:21;background:var(--panel);box-shadow:var(--high);border-radius:20px;padding:6px;display:flex;align-items:center;max-width:calc(100vw - 32px)}
 #fq{border:0;background:none;height:38px;padding:0 10px;flex:1;width:220px;font-size:16px}#fq:focus-visible{outline:none}#find:focus-within{box-shadow:0 0 0 2px var(--focus),0 24px 60px -12px #0006}#fn{color:var(--dim);font-size:13px;white-space:nowrap;padding:0 5px}#find button{padding:0 8px}
 
@@ -158,10 +164,11 @@ progress:indeterminate{background:linear-gradient(90deg,var(--field),#03a6fc,var
 #dropveil{position:fixed;inset:0;background:#07080ce6;color:#fff;font-size:34px;letter-spacing:-.02em;display:none;place-items:center;z-index:55;pointer-events:none;text-align:center}#dropveil::before{content:"";position:absolute;inset:16px;border:4px solid #03a6fc;border-radius:32px}
 .dragging #dropveil{display:grid}
 @media(max-width:1240px){#top button span{display:none}#top #bSave span{display:inline}}
+@media(max-width:720px){#bLect span{display:none}}
 @media(max-width:900px){#toolset button span{display:none}#toolset button{min-width:0;padding:4px 10px;height:42px}}
 @media(max-width:1260px){#tools{overflow:visible}#toolset{overflow-x:auto;flex:1 1 auto;scrollbar-width:thin}#props:not(:empty){position:absolute;left:50%;translate:-50%;top:calc(100% + 6px);width:max-content;max-width:100%;background:var(--panel);border:0;border-radius:18px;box-shadow:var(--high);margin:0;padding:4px 8px;gap:6px;overflow-x:auto;scrollbar-width:none}}
 #bSide,#mWord{display:none}
-@media(max-width:720px),(max-height:500px){#side:not(.open){display:none}#side.open{position:absolute;inset:8px auto 8px 8px;z-index:21;width:min(320px,86vw);background:var(--desk);border-radius:24px;box-shadow:var(--high);animation:pop .16s ease-out;padding-left:env(safe-area-inset-left)}#bSide,#mWord{display:inline-flex}#top{gap:0;padding:6px}#top button{padding:0 9px}#top .main{padding:0 11px;margin-left:4px}#top #bSave span,#fname,#bWord,body:not(.empty) .brand{display:none}#tools,#orgbar{margin:8px 8px 0}#pages{padding:12px 8px 96px;gap:12px}#oAdd span{display:inline!important}#find{left:10px;right:10px;top:124px}#cards{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+@media(max-width:720px),(max-height:500px){#side:not(.open){display:none}#side.open{position:absolute;inset:8px auto 8px 8px;z-index:21;width:min(320px,86vw);background:var(--desk);border-radius:24px;box-shadow:var(--high);animation:pop .16s ease-out;padding-left:env(safe-area-inset-left)}#bSide,#mWord{display:inline-flex}body:not(.empty) #bOpen{display:none}#top{gap:0;padding:6px}#top button{padding:0 9px}#top .main{padding:0 11px;margin-left:4px}#top #bSave span,#fname,#bWord,body:not(.empty) .brand{display:none}#tools,#orgbar{margin:8px 8px 0}#pages{padding:12px 8px 96px;gap:12px}#oAdd span{display:inline!important}#find{left:10px;right:10px;top:124px}#cards{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
 @media(max-width:720px){html:not(.touch) #orgbar button span{display:none}#orgbar button{padding:0 10px}}
 /* Inicio en vertical: el dibujo arriba, a sangre, y el texto debajo */
 @media(max-width:860px) and (min-height:501px){#start{align-items:start;background:radial-gradient(90% 46% at 60% 22%,#0b2f7a 0,#071533 50%,transparent 100%),var(--night)}.sheet{grid-template-columns:minmax(0,1fr);gap:14px;max-width:640px;padding-top:0}.hero{order:-1;height:min(46vh,560px);width:100%;margin-top:4px}.say{gap:16px}h1{font-size:clamp(40px,11vw,64px)}}
@@ -194,6 +201,7 @@ dialog{margin-bottom:0;border-radius:28px 28px 0 0;width:100%;max-width:100%;pad
 @media(max-width:720px),(max-height:500px){.touch #bar :is(.sep,#zOut,#zIn){display:none}.touch #oAdd span{white-space:nowrap}}
 @media(min-width:721px) and (max-width:1000px){.touch body:not(.empty) .brand{display:none}.touch #top{padding-left:max(10px,env(safe-area-inset-left))}.touch #toolset{gap:0}.touch #toolset button{flex:1 1 auto;min-width:0;padding:4px 1px}.touch #orgbar button{min-width:52px;padding:4px 5px}}
 @media(min-width:600px) and (max-width:860px) and (min-height:900px){#start{align-items:center}}
-@media(max-width:374px){.touch #top button{padding:0 6px}}
+@media(max-width:480px){#bar button,.touch #bar button{min-width:40px;padding:0 6px}#bar{padding:4px}}
+@media(max-width:374px){#bPrev,#bNext{display:none}.touch #top button{padding:0 6px}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 .howto{margin:0;background:#ffffff14;border-radius:18px;padding:14px 18px;font-size:15px;line-height:1.45;color:#c9ccd8}.howto b{color:#fff}dialog.ready p{overflow-wrap:anywhere}
