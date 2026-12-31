@@ -1,0 +1,199 @@
+/* Estado, historial, apertura de archivos y utilidades comunes. */
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const svgEl = (tag, attrs = {}) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+const icon = name => { const s = svgEl('svg'); s.append(svgEl('use', { href: '#i-' + name })); return s; };
+let seq = Date.now();
+const uid = () => (seq++).toString(36);
+const b64bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+/* ---- Matrices [a b c d e f] como en PDF ---- */
+const mul = (m, n) => [m[0]*n[0]+m[2]*n[1], m[1]*n[0]+m[3]*n[1], m[0]*n[2]+m[2]*n[3], m[1]*n[2]+m[3]*n[3], m[0]*n[4]+m[2]*n[5]+m[4], m[1]*n[4]+m[3]*n[5]+m[5]];
+const inv = m => { const d = m[0]*m[3]-m[1]*m[2]; return [m[3]/d, -m[1]/d, -m[2]/d, m[0]/d, (m[2]*m[5]-m[3]*m[4])/d, (m[1]*m[4]-m[0]*m[5])/d]; };
+const apply = (m, x, y) => [m[0]*x+m[2]*y+m[4], m[1]*x+m[3]*y+m[5]];
+
+/* ---- Estado ----
+   sources: archivos abiertos, inmutables: {id,name,bytes,password,pdf,meta[]}
+   doc: lo que se deshace: páginas en orden, con sus elementos, y valores de formularios */
+const sources = new Map();
+const pictures = {};               // id -> dataURL (inmutable, fuera del historial)
+let doc = { pages: [], forms: {} };
+let past = [], future = [];
+let docName = 'documento';
+let clean = '';                    // estado al último guardado
+
+const snap = () => JSON.stringify(doc);
+let current = snap();
+function commit() {                // registrar un cambio ya hecho en doc
+  Marks.renew(); const s = snap();
+  if (s === current) return;
+  past.push(current); if (past.length > 200) past.shift();
+  future = []; current = s; afterChange();
+}
+function travel(from, to) {
+  if (!from.length) return;
+  to.push(current); current = from.pop(); doc = JSON.parse(current);
+  Items.dropSelection(); Viewer.sync(); Organizer.sync(); afterChange();
+}
+const undo = () => { Items.endEdit(); travel(past, future); }, redo = () => { Items.endEdit(); travel(future, past); };
+function afterChange() {
+  $('bUndo').disabled = !past.length; $('bRedo').disabled = !future.length;
+  Store.saveState(); Panel.changed();
+}
+
+/* ---- Avisos ---- */
+let toastT;
+function toast(msg, ms = 4200) { $('toast').textContent = msg; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms); }
+function busy(msg, done, total, stop) {
+  $('busy').hidden = !msg; $('busyX').hidden = !stop; $('busyX').onclick = stop || null; if (!msg) return;
+  $('busyT').textContent = msg;
+  if (total) { $('busyP').max = total; $('busyP').value = done; } else $('busyP').removeAttribute('value');
+}
+const tick = () => new Promise(r => setTimeout(r));
+
+/* ---- PDF.js ---- */
+class Embedded {                   // fuentes y decodificadores van incluidos: nada se pide a la red
+  async fetch({ filename }) { const a = OKPDF_ASSETS.bin[filename]; if (!a) throw Error('Falta ' + filename); return b64bytes(a); }
+}
+let worker;
+/* Worker clásico y no de módulo: es el único que los navegadores aceptan al abrir el archivo desde el disco */
+function pdfWorker() {
+  return worker ??= new Promise(res => {
+    const inPage = () => { const s = el('script', { textContent: OKPDF_ASSETS.worker }); document.head.append(s); res(new pdfjsLib.PDFWorker()); };
+    try {
+      const w = new Worker(OKPDF_ASSETS.workerUrl || URL.createObjectURL(new Blob([OKPDF_ASSETS.worker], { type: 'text/javascript' })));
+      w.onmessage = () => { w.onmessage = w.onerror = null; res(new pdfjsLib.PDFWorker({ port: w })); };
+      w.onerror = e => { e.preventDefault(); w.terminate(); inPage(); };
+    } catch { inPage(); }
+  });
+}
+function askPassword(name, wrong) {
+  return new Promise(res => {
+    $('pwT').textContent = wrong ? 'Esa contraseña no abre ' + name + '. Prueba otra vez.' : 'Escríbela para abrir ' + name + '.';
+    $('pwI').value = ''; const d = $('dPw'); d.returnValue = ''; d.showModal(); $('pwI').focus();
+    d.onclose = () => res(d.returnValue === 'ok' ? $('pwI').value : null);
+  });
+}
+const readPdf = async (bytes, more) => pdfjsLib.getDocument({ data: bytes.slice(), worker: await pdfWorker(), BinaryDataFactory: Embedded, useWorkerFetch: false, disableWorkerRendering: true, isEvalSupported: false, ...more });
+/* Cambia el contenido de un archivo abierto sin tocar sus páginas ni lo que el usuario puso encima */
+async function swapSource(src, bytes) {
+  const pdf = await (await readPdf(bytes)).promise, old = src.pdf; Object.assign(src, { bytes, pdf, text: [] }); Store.written.delete(src.id); old.loadingTask.destroy();
+}
+async function addSource(name, bytes, id = uid()) {
+  const src = { id, name, bytes, password: undefined, meta: [] };
+  const task = await readPdf(bytes);
+  let cancelled = false, abort; const aborted = new Promise((_, no) => abort = no);
+  task.onPassword = async (give, reason) => {
+    const was = $('busyT').textContent; busy();
+    const pw = await askPassword(name, reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD);
+    if (pw === null) { cancelled = true; abort(Error('cancelado')); task.destroy(); return; }
+    src.password = pw; busy(was); give(pw);
+  };
+  try { src.pdf = await Promise.race([task.promise, aborted]); } catch (e) { if (cancelled) throw Object.assign(Error('cancelado'), { cancelled }); throw e; }
+  for (let i = 1; i <= src.pdf.numPages; i++) {
+    const p = await src.pdf.getPage(i);
+    src.meta.push({ view: p.view, rotate: p.rotate, unit: p.userUnit || 1 });
+    if (i % 25 === 0) busy('Leyendo ' + name, i, src.pdf.numPages);
+  }
+  sources.set(id, src);
+  return src;
+}
+const pagesOf = src => src.meta.map((_, i) => ({ id: uid(), src: src.id, i, rot: 0, items: src.items?.[i] || [] }));
+const pageSize = (p, scale = 1) => { const m = sources.get(p.src).meta[p.i], [a, b, c, d] = m.view, q = (m.rotate + p.rot) % 180, w = (c - a) * m.unit * scale, h = (d - b) * m.unit * scale; return q ? [h, w] : [w, h]; };
+
+/* ---- Entrada de archivos ---- */
+async function imageToPdf(bytes) {
+  const url = URL.createObjectURL(new Blob([bytes])), img = new Image();
+  try { img.src = url; await img.decode(); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  const land = img.naturalWidth > img.naturalHeight, W = land ? 841.89 : 595.28, H = land ? 595.28 : 841.89, m = 24;
+  const k = Math.min((W - 2*m) / img.naturalWidth, (H - 2*m) / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+  // Pasar por canvas respeta la orientación EXIF de las fotos
+  const c = el('canvas', { width: img.naturalWidth, height: img.naturalHeight }); const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  const png = bytes[0] === 0x89, blob = await new Promise(r => c.toBlob(r, png ? 'image/png' : 'image/jpeg', .92));
+  const data = new Uint8Array(await blob.arrayBuffer()), out = await PDFLib.PDFDocument.create();
+  out.addPage([W, H]).drawImage(png ? await out.embedPng(data) : await out.embedJpg(data), { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
+  return out.save();
+}
+async function openFiles(files, { append = false, at = doc.pages.length, url = '' } = {}) {
+  files = [...files]; if (!files.length) return;
+  const fresh = [], failed = [];
+  for (const f of files) {
+    busy('Abriendo ' + f.name); await tick();
+    try {
+      let bytes = new Uint8Array(await f.arrayBuffer());
+      const isImg = (bytes[0] === 0x89 && bytes[1] === 0x50) || (bytes[0] === 0xff && bytes[1] === 0xd8);
+      if (isImg) bytes = await imageToPdf(bytes);
+      const src = await addSource(f.name, bytes); await Reedit.unpack(src); fresh.push(src);
+    } catch (e) { if (!e.cancelled) { console.warn(e); failed.push(f.name); } }
+  }
+  busy();
+  if (failed.length) toast('No pude abrir ' + failed.join(', ') + '. Puede estar dañado o no ser un PDF.', 7000);
+  if (!fresh.length) return;
+  if (append || fresh.length > 1) for (const s of fresh) for (const it of (s.items || []).flat()) delete it?.grp;
+  const pages = fresh.flatMap(pagesOf);
+  if (append && doc.pages.length) {
+    doc.pages.splice(at, 0, ...pages); Viewer.sync(); Organizer.sync(); commit();
+    toast(pages.length === 1 ? 'Se agregó 1 página' : 'Se agregaron ' + pages.length + ' páginas');
+  } else {
+    Store.url = url;
+    const keep = new Set(fresh.map(s => s.id));
+    for (const [id, s] of sources) if (!keep.has(id)) { s.pdf.loadingTask.destroy(); sources.delete(id); }
+    await start(pages, fresh[0].name.replace(/\.[a-z]+$/i, '') + (fresh.length > 1 ? ' unido' : ''), {}, fresh.length === 1 ? fresh[0].marks : {}); Ocr.check();
+  }
+  Store.saveState(); return true;
+}
+async function start(pages, name, forms = {}, marks = {}) {
+  doc = { pages, forms, ...marks }; past = []; future = []; current = snap(); clean = current;
+  docName = name; $('fname').value = name;
+  document.body.classList.remove('empty'); setView('read'); $('toast').classList.remove('on');
+  Items.dropSelection(); Items.setTool('select'); Viewer.reset(); Organizer.reset(); afterChange();
+}
+function setView(v) {
+  document.body.classList.toggle('reading', v === 'read'); document.body.classList.toggle('organizing', v !== 'read');
+  $('bRead').setAttribute('aria-pressed', v === 'read'); $('bOrg').setAttribute('aria-pressed', v !== 'read');
+  if (v === 'read') Viewer.sync(); else { Items.dropSelection(); Organizer.sync(); }
+}
+
+/* ---- Copia local de la sesión (IndexedDB de este navegador) ---- */
+const Store = {
+  db: null, t: 0,
+  open() { return this.db ??= new Promise((ok, no) => { const r = indexedDB.open('okpdf', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); },
+  async run(mode, fn) {
+    const t = (await this.open()).transaction('s', mode), q = fn(t.objectStore('s'));
+    return new Promise((ok, no) => { t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); });
+  },
+  // Un PDF con contraseña no se guarda: quedaría copia de un archivo que alguien quiso proteger
+  allowed: () => ![...sources.values()].some(s => s.password),
+  // Cada pestaña es dueña de lo que escribe: si la copia es de otra pestaña, se reemplaza entera
+  sid: crypto.randomUUID?.() || uid(), written: new Set(), url: '',
+  saveState() {
+    clearTimeout(this.t);
+    // Un PDF abierto desde un sitio web se copia solo si se modifica
+    this.t = setTimeout(() => { if (doc.pages.length && !(this.url && current === clean && !past.length)) this.flush().catch(e => console.warn('Sin copia local', e)); }, 500);
+  },
+  async flush() {
+    const live = [...sources.values()], ok = this.allowed(), t = (await this.open()).transaction('s', 'readwrite'), o = t.objectStore('s'), q = o.get('state');
+    q.onsuccess = () => {
+      const mine = q.result?.sid === this.sid; if (!ok) { if (mine) o.clear(); this.written.clear(); return; }
+      if (!mine) { o.clear(); this.written.clear(); }
+      for (const id of this.written) if (!sources.has(id)) { o.delete('src:' + id); this.written.delete(id); }
+      for (const s of live) if (!this.written.has(s.id)) { o.put({ id: s.id, name: s.name, bytes: s.bytes }, 'src:' + s.id); this.written.add(s.id); }
+      o.put({ sid: this.sid, url: this.url, doc, pictures, docName, at: Date.now() }, 'state');
+    };
+    t.onabort = t.onerror = () => this.written.clear();
+  },
+  clear() { clearTimeout(this.t); this.written.clear(); return this.run('readwrite', o => o.clear()).catch(() => {}); },
+  peek() { return this.run('readonly', o => o.get('state')).catch(() => null); },
+  async restore() {
+    const st = await this.peek(); if (!st) return;
+    busy('Recuperando ' + st.docName);
+    try {
+      for (const id of new Set(st.doc.pages.map(p => p.src))) {
+        const s = await this.run('readonly', o => o.get('src:' + id));
+        await addSource(s.name, s.bytes, id);
+      }
+      Object.assign(pictures, st.pictures); this.url = st.url || ''; await start(st.doc.pages, st.docName, st.doc.forms, { num: st.doc.num, mark: st.doc.mark });
+    } catch (e) { console.warn(e); toast('No pude recuperar ese documento. Ábrelo de nuevo.'); this.clear(); $('sBack').hidden = true; }
+    busy();
+  }
+};

@@ -1,0 +1,55 @@
+/* Arranque, botones y atajos. */
+const Main = { append: false };
+addEventListener('DOMContentLoaded', async () => {
+  Touch.init(); Viewer.init(); Items.init(); Signature.init(); Organizer.init(); Finder.init(); Marks.init(); Stamps.init(); Notes.init(); Menu.init(); Ask.init();
+  const ready = Main.ready = Metrics.init();
+  const pick = append => { Main.append = append; $('fileIn').click(); };
+  $('bOpen').onclick = $('sOpen').onclick = () => pick(false);
+  $('fileIn').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await ready; openFiles(f, { append: Main.append }); };
+  $('sDemo').onclick = async () => { await ready; openFiles([new File([await samplePdf()], 'Ejemplo OKPDF.pdf')]); };
+  $('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bSave').onclick = () => save(); $('bWord').onclick = saveWord;
+  $('bRead').onclick = () => setView('read'); $('bOrg').onclick = () => setView('org');
+  $('fname').onchange = e => { docName = e.target.value.trim().replace(/\.pdf$/i, '') || docName; e.target.value = docName; Store.saveState(); };
+  for (const b of document.querySelectorAll('dialog [data-x]')) b.onclick = () => { const d = b.closest('dialog'); d.returnValue = ''; d.close(); };
+
+  let depth = 0; const hasFiles = e => [...e.dataTransfer?.types || []].includes('Files');
+  addEventListener('dragenter', e => { if (hasFiles(e)) { depth++; document.body.classList.add('dragging'); } });
+  addEventListener('dragleave', e => { if (hasFiles(e) && --depth <= 0) { depth = 0; document.body.classList.remove('dragging'); } });
+  addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+  addEventListener('drop', async e => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; document.body.classList.remove('dragging'); const f = [...e.dataTransfer.files]; await ready; openFiles(f, { append: doc.pages.length > 0 }); });
+
+  addEventListener('keydown', e => {
+    if (document.querySelector('dialog[open]') || !$('busy').hidden) return;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !/checkbox|radio/.test(e.target.type), mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), open = doc.pages.length > 0, org = document.body.classList.contains('organizing');
+    const run = fn => { e.preventDefault(); fn(); };
+    if (mod && k === 'o') return run(() => pick(false)); if (!open) return;
+    if (mod && k === 's') return run(() => save()); if (mod && k === 'p') return run(() => printPdf()); if (mod && k === 'f') return run(() => Finder.open());
+    if (mod && (k === '=' || k === '+')) return run(() => Viewer.zoom(Viewer.scale * 1.2)); if (mod && k === '-') return run(() => Viewer.zoom(Viewer.scale / 1.2)); if (mod && k === '0') return run(() => $('zVal').click());
+    if (typing) return;
+    if (mod && k === 'z') return run(e.shiftKey ? redo : undo); if (mod && k === 'y') return run(redo); if (mod && k === 'a' && org) return run(() => $('oAll').click()); if (mod || e.altKey) return;
+    if (k === 'delete' || k === 'backspace') return run(() => org ? Organizer.remove() : Items.remove());
+    if (org) return;
+    if (k === 'escape') return run(() => { Items.setTool('select'); Items.dropSelection(); });
+    const step = e.shiftKey ? 10 : 1, d = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] }[k]; if (d && Items.sel) return run(() => Items.nudge(...d));
+    if (k === 'pagedown') return run(() => Viewer.go(Viewer.cur + 1)); if (k === 'pageup') return run(() => Viewer.go(Viewer.cur - 1));
+    const t = TOOLS.find(t => t[3].toLowerCase() === k && k); if (t) run(() => Items.setTool(t[0]));
+  });
+
+  // Aviso solo si el trabajo se perdería: sin copia local y con cambios
+  addEventListener('beforeunload', e => { if (current !== clean && !Store.allowed()) e.preventDefault(); });
+
+  // Instalada desde Claude como app de escritorio: icono propio en el Dock
+  window.claude?.use?.('desktop').then(async d => {
+    if (d?.install && !d.app?.dock) { // en la app de Claude, antes de instalar: botón en el inicio
+      const b = $('sInstall'), show = st => { if (st === 'failed') return toast('No se pudo instalar. Inténtalo de nuevo desde el menú del título OKPDF.', 7000); if (st === 'cancelled' || st === 'opened') return; b.hidden = !(st === 'available' || (st === 'installed' && d.install.open)); b.textContent = st === 'installed' ? 'Abrir la app instalada' : 'Instalar en este computador'; b.dataset.st = st; };
+      b.onclick = () => d.install[b.dataset.st === 'installed' ? 'open' : 'request']().then(show, () => show('failed')); show(await d.install.state()); return;
+    }
+    if (!d?.app?.dock) return; const im = new Image(); im.src = document.querySelector('.logo').src; await im.decode();
+    const c = el('canvas', { width: 512, height: 512 }); c.getContext('2d').drawImage(im, 50, 50, 412, 412); await d.app.dock.setIcon(c.toDataURL('image/png'));
+  }).catch(e => console.warn('icono', e));
+
+  window.claude?.hot?.snapshot?.(() => ({ open: doc.pages.length > 0 }));
+  const st = await Store.peek();
+  if (st?.doc?.pages?.length) { const b = $('sBack'); b.textContent = 'Seguir con ' + st.docName; b.hidden = false; b.onclick = async () => { await ready; Store.restore(); }; }
+  window.claude?.hot?.ready?.(d => { if (d?.open && st) ready.then(() => Store.restore()); });
+});

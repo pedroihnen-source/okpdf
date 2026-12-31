@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>OKPDF</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="description" content="Lector y editor de PDF. Los archivos no salen de tu dispositivo.">
+<meta name="theme-color" content="#22309c">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="OKPDF">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-180.png">
+<link rel="icon" type="image/svg+xml" href="icon-small.svg">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="empty">
+<svg id="icons" hidden><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol><symbol id="i-layout-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1" /> <rect width="7" height="7" x="14" y="3" rx="1" /> <rect width="7" height="7" x="14" y="14" rx="1" /> <rect width="7" height="7" x="3" y="14" rx="1" /></symbol><symbol id="i-undo-2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /></symbol><symbol id="i-redo-2" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5" /> <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13" /></symbol><symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" /></symbol><symbol id="i-send" viewBox="0 0 24 24"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" /> <path d="M20.7 3.3 9.34 14.66" /></symbol><symbol id="i-file-type" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M11 18h2" /> <path d="M12 12v6" /> <path d="M9 13v-.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5v.5" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-file-plus-2" viewBox="0 0 24 24"><path d="M11.35 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v5.35" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M14 19h6" /> <path d="M17 16v6" /></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /></symbol><symbol id="i-check-check" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5" /> <path d="m22 10-7.5 7.5L13 16" /></symbol><symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol><symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-file-output" viewBox="0 0 24 24"><path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M4 9.344V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2H6a2 2 0 0 1-1.821-1.172" /> <path d="m7 12-3 3" /> <path d="m7 18-3-3h8" /></symbol><symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3" /> <path d="M8.12 8.12 12 12" /> <path d="M20 4 8.12 15.88" /> <circle cx="6" cy="18" r="3" /> <path d="M14.8 14.8 20 20" /></symbol><symbol id="i-files" viewBox="0 0 24 24"><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" /> <path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z" /> <path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1" /></symbol><symbol id="i-list-tree" viewBox="0 0 24 24"><path d="M8 5h13" /> <path d="M13 12h8" /> <path d="M13 19h8" /> <path d="M3 10a2 2 0 0 0 2 2h3" /> <path d="M3 5v12a2 2 0 0 0 2 2h3" /></symbol><symbol id="i-message-square-text" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /> <path d="M7 11h10" /> <path d="M7 15h6" /> <path d="M7 7h8" /></symbol><symbol id="i-message-circle-question-mark" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /> <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /> <path d="M12 17h.01" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /> <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /> <rect x="6" y="14" width="12" height="8" rx="1" /></symbol><symbol id="i-file-lock-2" viewBox="0 0 24 24"><path d="M4 9.8V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-3" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M9 17v-2a2 2 0 0 0-4 0v2" /> <rect width="8" height="5" x="3" y="17" rx="1" /></symbol><symbol id="i-scan-text" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> <path d="M7 8h8" /> <path d="M7 12h10" /> <path d="M7 16h6" /></symbol><symbol id="i-hash" viewBox="0 0 24 24"><line x1="4" x2="20" y1="9" y2="9" /> <line x1="4" x2="20" y1="15" y2="15" /> <line x1="10" x2="8" y1="3" y2="21" /> <line x1="16" x2="14" y1="3" y2="21" /></symbol><symbol id="i-droplets" viewBox="0 0 24 24"><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05" /> <path d="M12.56 6.6A11 11 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97" /></symbol><symbol id="i-mail" viewBox="0 0 24 24"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" /> <rect x="2" y="4" width="20" height="16" rx="2" /></symbol><symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol><symbol id="i-share-2" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" /> <circle cx="6" cy="12" r="3" /> <circle cx="18" cy="19" r="3" /> <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" /> <line x1="15.41" x2="8.59" y1="6.51" y2="10.49" /></symbol><symbol id="i-mouse-pointer-2" viewBox="0 0 24 24"><path d="M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z" /></symbol><symbol id="i-type" viewBox="0 0 24 24"><path d="M12 4v16" /> <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" /> <path d="M9 20h6" /></symbol><symbol id="i-highlighter" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3" /> <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" /></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-move-up-right" viewBox="0 0 24 24"><path d="M13 5h6v6" /> <path d="M19 5 5 19" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></symbol><symbol id="i-signature" viewBox="0 0 24 24"><path d="m21 17-2.156-1.868A.5.5 0 0 0 18 15.5v.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1c0-2.545-3.991-3.97-8.5-4a1 1 0 0 0 0 5c4.153 0 4.745-11.295 5.708-13.5a2.5 2.5 0 1 1 3.31 3.284" /> <path d="M3 21h18" /></symbol><symbol id="i-stamp" viewBox="0 0 24 24"><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13" /> <path d="M20 15.5a2.5 2.5 0 0 0-2.5-2.5h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1z" /> <path d="M5 22h14" /></symbol><symbol id="i-text-cursor" viewBox="0 0 24 24"><path d="M17 22h-1a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4h1" /> <path d="M7 22h1a4 4 0 0 0 4-4" /> <path d="M7 2h1a4 4 0 0 1 4 4" /></symbol><symbol id="i-square-dashed-bottom" viewBox="0 0 24 24"><path d="M5 21a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2" /> <path d="M9 21h1" /> <path d="M14 21h1" /></symbol><symbol id="i-text-cursor-input" viewBox="0 0 24 24"><path d="M12 20h-1a2 2 0 0 1-2-2 2 2 0 0 1-2 2H6" /> <path d="M13 8h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-7" /> <path d="M5 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h1" /> <path d="M6 4h1a2 2 0 0 1 2 2 2 2 0 0 1 2-2h1" /> <path d="M9 6v12" /></symbol><symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6" /> <path d="M10 14 21 3" /> <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol></svg>
+<header id="top">
+  <span class="brand" aria-label="OKPDF"><img src="icon-small.svg" alt="" width="34" height="34">PDF</span>
+  <button id="bOpen" title="Abrir (Ctrl+O)"><svg><use href="#i-folder-open"/></svg><span>Abrir</span></button>
+  <input id="fname" class="doc" aria-label="Nombre del archivo" spellcheck="false" autocomplete="off">
+  <div class="views doc" role="group" aria-label="Vista">
+    <button id="bRead" aria-pressed="true"><svg><use href="#i-file-text"/></svg><span>Documento</span></button>
+    <button id="bOrg" aria-pressed="false"><svg><use href="#i-layout-grid"/></svg><span>Páginas</span></button>
+  </div>
+  <i class="grow"></i>
+  <button id="bUndo" class="doc" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"><svg><use href="#i-undo-2"/></svg></button>
+  <button id="bRedo" class="doc" title="Rehacer (Ctrl+Mayús+Z)" aria-label="Rehacer"><svg><use href="#i-redo-2"/></svg></button>
+  <button id="bMore" class="doc" title="Más opciones" aria-haspopup="true" aria-expanded="false"><svg><use href="#i-ellipsis"/></svg><span>Más</span></button>
+  <button id="bShare" class="doc" title="Compartir por correo o WhatsApp" aria-haspopup="true" aria-expanded="false"><svg><use href="#i-send"/></svg><span>Compartir</span></button>
+  <button id="bWord" class="doc" title="Convertir a Word (.docx)"><svg><use href="#i-file-type"/></svg><span>Word</span></button>
+  <button id="bSave" class="doc main" title="Guardar el PDF (Ctrl+S)"><svg><use href="#i-download"/></svg><span>Guardar PDF</span></button>
+  
+</header>
+
+<nav id="tools" class="doc read" aria-label="Herramientas">
+  <div id="toolset"></div>
+  <div id="props"></div>
+</nav>
+
+<nav id="orgbar" class="doc org" aria-label="Organizar páginas">
+  <button id="oAdd"><svg><use href="#i-file-plus-2"/></svg><span>Agregar archivos</span></button>
+  <button id="oBlank"><svg><use href="#i-file"/></svg><span>Hoja en blanco</span></button>
+  <i class="sep"></i>
+  <button id="oAll"><svg><use href="#i-check-check"/></svg><span>Elegir todas</span></button>
+  <button id="oLeft" class="sel" aria-label="Mover antes" title="Mover antes"><svg><use href="#i-arrow-left"/></svg></button>
+  <button id="oRight" class="sel" aria-label="Mover después" title="Mover después"><svg><use href="#i-arrow-right"/></svg></button>
+  <button id="oRot" class="sel"><svg><use href="#i-rotate-cw"/></svg><span>Rotar</span></button>
+  <button id="oDup" class="sel"><svg><use href="#i-copy"/></svg><span>Duplicar</span></button>
+  <button id="oDel" class="sel"><svg><use href="#i-trash-2"/></svg><span>Eliminar</span></button>
+  <i class="sep"></i>
+  <button id="oExt" class="sel"><svg><use href="#i-file-output"/></svg><span>Extraer</span></button>
+  <button id="oSplit"><svg><use href="#i-scissors"/></svg><span>Dividir</span></button>
+  <span id="oCount" role="status"></span>
+</nav>
+
+<main>
+  <aside id="side" class="doc read" aria-label="Panel">
+    <div id="sideTabs" role="group" aria-label="Panel">
+      <button data-p="pages" aria-pressed="true" title="Miniaturas" aria-label="Miniaturas"><svg><use href="#i-files"/></svg></button>
+      <button data-p="toc" aria-pressed="false" title="Índice" aria-label="Índice"><svg><use href="#i-list-tree"/></svg></button>
+      <button data-p="notes" aria-pressed="false" title="Notas" aria-label="Notas"><svg><use href="#i-message-square-text"/></svg></button>
+      <button data-p="ask" id="tabAsk" aria-pressed="false" title="Preguntar a Claude" aria-label="Preguntar a Claude" hidden><svg><use href="#i-message-circle-question-mark"/></svg></button>
+    </div>
+    <div id="thumbs"></div><p id="thumbTip">Arrastra una página para cambiar el orden</p>
+    <div id="toc" class="list" hidden></div>
+    <div id="notes" class="list" hidden></div>
+    <div id="ask" hidden>
+      <div id="askWarn"><h2>Preguntar a Claude</h2><p>Para responder, Claude tiene que leer el texto de este PDF. Es la única función de OKPDF que saca texto de tu computador, y usa tu cuenta de Claude.</p><p>Lo que hayas tachado no se envía.</p><button type="button" id="askGo" class="main">Permitir para este PDF</button></div>
+      <div id="askMain" hidden><div id="askL" aria-live="polite"></div><div id="askB"></div><form id="askF"><textarea id="askQ" rows="2" placeholder="Pregunta algo sobre este PDF" aria-label="Pregunta"></textarea><button class="main" aria-label="Enviar"><svg><use href="#i-send"/></svg></button></form></div>
+    </div>
+  </aside>
+  <section id="viewer" class="doc read" tabindex="0" aria-label="Documento"><div id="pages"></div></section>
+  <section id="organizer" class="doc org" aria-label="Páginas"><div id="cards"></div></section>
+
+  <section id="start">
+    <div class="sheet" id="drop">
+      <img class="logo" src="icon.svg" alt="" width="148" height="148">
+      <h1>Abre un PDF y déjalo listo</h1>
+      <p>Lee, resalta, escribe, firma, llena formularios y ordena páginas. Arrastra tus archivos hasta aquí o elígelos.</p>
+      <div class="row">
+        <button id="sOpen" class="big main">Elegir archivos</button>
+        <button id="sDemo" class="big">Probar con un ejemplo</button>
+        <button id="sInstall" class="big" hidden>Instalar en este computador</button>
+      </div>
+      <button id="sBack" class="link" hidden></button>
+      <p class="fine">Si eliges varios, se unen en ese orden. Los archivos se procesan en tu navegador: no se suben a ningún servidor.</p>
+    </div>
+  </section>
+</main>
+
+<footer id="bar" class="doc read">
+  <button id="bSide" aria-label="Miniaturas, índice y notas" title="Miniaturas, índice y notas"><svg><use href="#i-files"/></svg></button>
+  <button id="bPrev" aria-label="Página anterior"><svg><use href="#i-chevron-up"/></svg></button>
+  <label><input id="pnum" inputmode="numeric" aria-label="Ir a la página" autocomplete="off"> <span id="ptot"></span></label>
+  <button id="bNext" aria-label="Página siguiente"><svg><use href="#i-chevron-down"/></svg></button>
+  <i class="sep"></i>
+  <button id="zOut" aria-label="Alejar"><svg><use href="#i-minus"/></svg></button>
+  <button id="zVal" title="Ajustar al ancho"></button>
+  <button id="zIn" aria-label="Acercar"><svg><use href="#i-plus"/></svg></button>
+  <i class="sep"></i>
+  <button id="bFind" title="Buscar (Ctrl+F)" aria-label="Buscar"><svg><use href="#i-search"/></svg></button>
+</footer>
+
+<form id="find" hidden>
+  <input id="fq" type="search" placeholder="Buscar en el documento" aria-label="Buscar en el documento" autocomplete="off">
+  <output id="fn"></output>
+  <button type="button" id="fPrev" aria-label="Resultado anterior"><svg><use href="#i-chevron-up"/></svg></button>
+  <button id="fNext" aria-label="Resultado siguiente"><svg><use href="#i-chevron-down"/></svg></button>
+  <button type="button" id="fRed" title="Tachar todos los resultados" hidden>Tachar todos</button>
+  <button type="button" id="fClose" aria-label="Cerrar búsqueda"><svg><use href="#i-x"/></svg></button>
+</form>
+
+<div id="more" class="menu" hidden>
+  <button id="mWord"><svg><use href="#i-file-type"/></svg>Convertir a Word</button>
+  <button id="mPrint"><svg><use href="#i-printer"/></svg>Imprimir</button>
+  <button id="mSave"><svg><use href="#i-file-lock-2"/></svg><span>Guardar con opciones<small>Menos peso, contraseña</small></span></button>
+  <button id="mOcr"><svg><use href="#i-scan-text"/></svg><span>Reconocer texto<small>Para PDF escaneados</small></span></button>
+  <button id="mNum"><svg><use href="#i-hash"/></svg>Numerar páginas</button>
+  <button id="mMark"><svg><use href="#i-droplets"/></svg>Marca de agua</button>
+</div>
+<div id="shareMenu" class="menu" hidden>
+  <button id="sMail"><svg><use href="#i-mail"/></svg>Correo (Outlook)</button>
+  <button id="sWa"><svg><use href="#i-message-circle"/></svg>WhatsApp</button>
+  <button id="sAny"><svg><use href="#i-share-2"/></svg>Otra app</button>
+</div>
+<div id="hint" class="doc read" hidden><span>Este PDF es escaneado: por ahora es solo una imagen.</span><button id="hintGo" class="main">Reconocer texto</button><button id="hintX" aria-label="Cerrar aviso"><svg><use href="#i-x"/></svg></button></div>
+<div id="note" hidden><textarea id="noteT" rows="5" placeholder="Escribe tu nota" aria-label="Nota"></textarea><div class="row end"><button type="button" id="noteX">Borrar</button><button type="button" id="noteOk" class="main">Listo</button></div></div>
+<div id="print" aria-hidden="true"></div>
+
+<div id="toast" role="status"></div>
+<div id="busy" hidden><div><span id="busyT"></span><progress id="busyP"></progress><button id="busyX" hidden>Detener</button></div></div>
+<div id="dropveil"><b>Suelta para abrir o agregar</b></div>
+
+<dialog id="dSig" aria-labelledby="hSig">
+  <h2 id="hSig">Tu firma</h2>
+  <div class="tabs" role="group"><button data-t="draw" aria-pressed="true">Dibujar</button><button data-t="type" aria-pressed="false">Escribir</button><button data-t="img" aria-pressed="false">Subir imagen</button></div>
+  <div data-p="draw"><canvas id="sigC" width="1040" height="400" aria-label="Dibuja tu firma aquí"></canvas><button id="sigClr" class="link" type="button">Borrar trazo</button></div>
+  <div data-p="type" hidden><input id="sigT" placeholder="Escribe tu nombre" aria-label="Escribe tu nombre" autocomplete="off"><p id="sigPrev" aria-hidden="true"></p></div>
+  <div data-p="img" hidden><input id="sigF" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Imagen de tu firma"><label class="chk"><input type="checkbox" id="sigW" checked> Quitar el fondo blanco</label><img id="sigI" alt="" hidden></div>
+  <div class="inks" id="sigInk" role="group" aria-label="Color de tinta"></div>
+  <label class="chk"><input type="checkbox" id="sigR"> Recordar esta firma en este navegador</label>
+  <div id="sigSaved"></div>
+  <p class="fine">Es la imagen de tu firma, no una firma electrónica avanzada con certificado.</p>
+  <div class="row end"><button type="button" data-x>Cancelar</button><button type="button" id="sigOk" class="main">Poner firma</button></div>
+</dialog>
+
+<dialog id="dPw" aria-labelledby="hPw"><form method="dialog">
+  <h2 id="hPw">Este PDF tiene contraseña</h2>
+  <p id="pwT"></p>
+  <input id="pwI" type="password" aria-label="Contraseña" autocomplete="off">
+  <div class="row end"><button value="no" type="button" data-x>Cancelar</button><button class="main" value="ok">Abrir</button></div>
+</form></dialog>
+
+<dialog id="dSplit" aria-labelledby="hSplit"><form method="dialog">
+  <h2 id="hSplit">Dividir en varios PDF</h2>
+  <label class="chk"><input type="radio" name="sp" value="n" checked> Cada <input id="spN" type="number" min="1" value="1" aria-label="Número de páginas"> páginas</label>
+  <label class="chk"><input type="radio" name="sp" value="r"> Por rangos</label>
+  <input id="spR" placeholder="Ejemplo: 1-3, 4, 5-8" aria-label="Rangos de páginas" autocomplete="off">
+  <p id="spI" class="fine"></p>
+  <div class="row end"><button type="button" data-x>Cancelar</button><button class="main" value="ok" id="spOk">Dividir</button></div>
+</form></dialog>
+
+<dialog id="dSave" aria-labelledby="hSave"><form method="dialog">
+  <h2 id="hSave">Guardar con opciones</h2>
+  <fieldset><legend>Peso del archivo</legend>
+    <label class="chk"><input type="radio" name="q" value="0" checked> Igual que ahora</label>
+    <label class="chk"><input type="radio" name="q" value="150"> Más liviano, se ve bien en pantalla e impreso</label>
+    <label class="chk"><input type="radio" name="q" value="96"> Lo más liviano, para enviar por correo</label>
+    <p class="fine">Se reducen las imágenes. Un PDF que es puro texto casi no cambia.</p></fieldset>
+  <fieldset><legend>Contraseña para abrirlo</legend><input id="svP" type="password" placeholder="Sin contraseña" aria-label="Contraseña" autocomplete="new-password"><label class="chk"><input type="checkbox" id="svS"> Mostrar</label>
+    <p class="fine">Anótala en un lugar seguro: si se pierde, no hay forma de abrir ese archivo.</p></fieldset>
+  <label class="chk"><input type="checkbox" id="svE" checked> Poder seguir editando lo que agregué</label>
+  <p class="fine">Quita esta opción antes de enviar algo firmado: así la firma y los textos quedan fijos en la página y OKPDF no podrá moverlos.</p>
+  <div class="row end"><button type="button" data-x>Cancelar</button><button class="main" value="ok">Guardar una copia</button></div>
+</form></dialog>
+
+<dialog id="dNum" aria-labelledby="hNum"><form method="dialog">
+  <h2 id="hNum">Numerar páginas</h2>
+  <label class="fld">Estilo <select name="fmt"><option value="{n}">1, 2, 3</option><option value="{n} de {N}">1 de 10</option><option value="Página {n}">Página 1</option><option value="Página {n} de {N}">Página 1 de 10</option></select></label>
+  <label class="fld">Lugar <select name="pos"><option value="bc">Abajo al centro</option><option value="bd">Abajo a la derecha</option><option value="bi">Abajo a la izquierda</option><option value="ac">Arriba al centro</option><option value="ad">Arriba a la derecha</option></select></label>
+  <label class="fld">Empezar en <input name="from" type="number" min="0" value="1"></label>
+  <label class="chk"><input type="checkbox" name="skip"> La primera página es portada, sin número</label>
+  <div class="row end"><button value="off" id="nmOff" hidden>Quitar numeración</button><button type="button" data-x>Cancelar</button><button class="main" value="ok">Numerar</button></div>
+</form></dialog>
+
+<dialog id="dMark" aria-labelledby="hMark"><form method="dialog">
+  <h2 id="hMark">Marca de agua</h2>
+  <label class="fld">Texto <input name="txt" maxlength="60" autocomplete="off"></label>
+  <label class="fld">Color <select name="col"><option value="#5a5a6b">Gris</option><option value="#d63a26">Rojo</option><option value="#1d3fbf">Azul</option></select></label>
+  <label class="fld">Intensidad <select name="op"><option value="0.1">Suave</option><option value="0.16">Media</option><option value="0.3">Fuerte</option></select></label>
+  <div class="row end"><button value="off" id="mkOff" hidden>Quitar marca</button><button type="button" data-x>Cancelar</button><button class="main" value="ok">Poner marca</button></div>
+</form></dialog>
+
+<dialog id="dStamp" aria-labelledby="hStamp">
+  <h2 id="hStamp">Timbre</h2>
+  <label class="chk"><input type="checkbox" id="stD" checked> Con la fecha de hoy</label>
+  <div id="stList"></div>
+  <form id="stOwn" class="row"><input id="stT" maxlength="30" placeholder="O escribe el tuyo" aria-label="Texto del timbre" autocomplete="off"><button class="main">Poner</button></form>
+  <div class="row end"><button type="button" data-x>Cancelar</button></div>
+</dialog>
+
+<dialog id="dShare" aria-labelledby="shH">
+  <h2 id="shH">Compartir</h2><p id="shI"></p>
+  <div><button type="button" id="shSys" class="main">Compartir con el PDF adjunto</button></div><p id="shOr" class="fine"><span id="shSysT"></span></p>
+  <div id="shWeb"><button type="button" id="shGo"></button><span id="shWa" hidden><a class="btn" href="whatsapp://" target="_blank">Abrir la app de WhatsApp</a> <a class="btn" href="https://web.whatsapp.com/" target="_blank" rel="noopener">Usar WhatsApp Web</a></span><span id="shMail" hidden><a target="_blank">Abrir Outlook</a> <a target="_blank">Usar otro correo</a></span><p class="fine" id="shWebT"></p></div>
+  <div class="row end"><button type="button" data-x>Cancelar</button></div>
+</dialog>
+
+<input type="file" id="fileIn" multiple hidden accept="application/pdf,.pdf,image/png,image/jpeg">
+<input type="file" id="imgIn" hidden accept="image/png,image/jpeg,image/webp">
+
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="vendor/assets.js"></script>
+<script src="core.js"></script>
+<script src="touch.js"></script>
+<script src="viewer.js"></script>
+<script src="items.js"></script>
+<script src="organize.js"></script>
+<script src="export.js"></script>
+<script src="word.js"></script>
+<script src="redact.js"></script>
+<script src="fix.js"></script>
+<script src="ocr.js"></script>
+<script src="ask.js"></script>
+<script src="marks.js"></script>
+<script src="sample.js"></script>
+<script src="main.js"></script>
+<script src="web.js"></script>
+<script type="module" src="vendor/pdf.min.mjs"></script>
+</body>
+</html>
