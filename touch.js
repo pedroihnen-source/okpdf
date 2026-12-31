@@ -13,7 +13,7 @@ const Touch = {
     $('viewer').addEventListener('touchmove', e => { if (Items.abort && e.cancelable) e.preventDefault(); }, { passive: false });
     // Los botones de letra y color no cierran el teclado ni la edición
     const box = $('props'); box.addEventListener('pointerdown', () => { this.toProps = true; }); box.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); }); document.addEventListener('pointerdown', e => { if (!e.target.closest('#props')) this.toProps = false; }, true);
-    $('thumbTip').textContent = 'Mantén presionada una página para moverla'; this.keyboard();
+    $('thumbTip').textContent = 'Mantén presionada una página para moverla'; this.keyboard(); this.sideTip();
   },
 
   /* Con el dedo, estas acciones esperan al toque completo: así deslizar mueve la página en vez de escribir en ella,
@@ -24,6 +24,12 @@ const Touch = {
     if (Items.tool === 'select' ? !f.it || f.it.id !== this.was : ['text', 'fix', 'note', 'check'].includes(Items.tool)) return this.waiting = true;
     if (this.pen && e.pointerType === 'touch' && Items.tool !== 'select') { this.pan(e); return true; } // con Apple Pencil, la mano no dibuja: mueve la página
     return false;
+  },
+  /* La página no se mueve hacia los lados con un dedo. A quien lo intente cuando la hoja no cabe se le dice, una vez, cómo ver el resto */
+  sideTip() {
+    let a = null; const v = $('viewer');
+    v.addEventListener('touchstart', e => { a = e.touches.length === 1 && Items.tool === 'select' ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+    v.addEventListener('touchmove', e => { if (!a || e.touches.length !== 1 || Items.abort) return; const x = Math.abs(e.touches[0].clientX - a[0]), y = Math.abs(e.touches[0].clientY - a[1]); if (x < 50 || x < 2 * y) return; a = null; if (this.sided || v.scrollWidth <= v.clientWidth + 40) return; this.sided = true; toast('Para ir hacia los lados, usa dos dedos. Con dos toques, la hoja se ajusta al ancho.', 6000); }, { passive: true });
   },
   /* Mientras se dibuja o se mueve algo, la página no se desliza. El oyente va en el elemento tocado porque al redibujar sale del documento */
   still(t) { const no = e => { if (Items.abort && e.cancelable) e.preventDefault(); }, off = () => { t.removeEventListener('touchmove', no); t.removeEventListener('touchend', off); t.removeEventListener('touchcancel', off); }; t.addEventListener('touchmove', no, { passive: false }); t.addEventListener('touchend', off); t.addEventListener('touchcancel', off); },
@@ -47,14 +53,14 @@ const Touch = {
 
   tip() { if (this.on && !this.told && ['ink', 'rect', 'line', 'arrow', 'redact', 'hl'].includes(Items.tool)) { this.told = true; toast('Un dedo marca. Con dos dedos mueves y acercas la página.', 5000); } },
 
-  pan(e) { const v = $('viewer'); let x = e.clientX, y = e.clientY; e.preventDefault(); Items.track(e, m => { v.scrollLeft -= m.clientX - x; v.scrollTop -= m.clientY - y; x = m.clientX; y = m.clientY; }, () => {}); },
+  pan(e) { const v = $('viewer'); let y = e.clientY; e.preventDefault(); Items.track(e, m => { v.scrollTop -= m.clientY - y; y = m.clientY; }, () => {}); },
 
   /* Dos dedos: mover y acercar. Durante el gesto solo se transforma lo ya dibujado; al soltar se dibuja nítido. */
   pinch(e) {
     e.preventDefault(); if (this.pinching) return; this.pinching = true; Items.abort?.(); this.at = null; this.waiting = false;
     const pages = $('pages'), v = $('viewer'), ids = [...e.touches].map(t => t.identifier), read = l => { const [a, b] = ids.map(i => [...l].find(t => t.identifier === i)); return a && b && { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1 }; };
     const s = read(e.touches), r = pages.getBoundingClientRect(), s0 = Viewer.scale, kMin = .2 / s0, kMax = 6 / s0; let now = s, k = 1; pages.style.transformOrigin = `${s.x - r.left}px ${s.y - r.top}px`;
-    const move = ev => { if (ev.cancelable) ev.preventDefault(); const n = read(ev.touches); if (!n) return; now = n; k = Math.min(kMax, Math.max(kMin, n.d / s.d)); if (Math.abs(k - 1) < .04) k = 1; pages.style.transform = `translate(${n.x - s.x}px,${n.y - s.y}px) scale(${k})`; };
+    const move = ev => { if (ev.cancelable) ev.preventDefault(); const n = read(ev.touches); if (!n) return; now = n; k = Math.min(kMax, Math.max(kMin, n.d / s.d)); if (Math.abs(k - 1) < .04) k = 1; pages.style.transform = `translate(${k === 1 && v.scrollWidth <= v.clientWidth + 1 ? 0 : n.x - s.x}px,${n.y - s.y}px) scale(${k})`; };
     const targets = new Set([...e.touches].map(t => t.target)), end = ev => {
       if (read(ev.touches)) return; for (const t of targets) { t.removeEventListener('touchmove', move); t.removeEventListener('touchend', end); t.removeEventListener('touchcancel', end); }
       pages.style.transform = pages.style.transformOrigin = ''; this.pinching = false; if (k !== 1) Viewer.zoom(s0 * k, { clientX: s.x, clientY: s.y }); v.scrollLeft -= now.x - s.x; v.scrollTop -= now.y - s.y;
