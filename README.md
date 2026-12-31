@@ -6,4 +6,4 @@ Lector y editor de PDF que funciona en el navegador, también en iPhone y iPad. 
 
 Esta carpeta contiene la app ya armada, tal como se publica en GitHub Pages.
 
-Usa PDF.js (Apache-2.0), Tesseract (Apache-2.0), @cantoo/pdf-lib (MIT), Lucide (ISC) y las fuentes Archivo y Caveat (OFL).
+Usa PDF.js (Apache-2.0), Tesseract (Apache-2.0), @cantoo/pdf-lib (MIT), Lucide (ISC) y las fuentes Figtree y Caveat (OFL).

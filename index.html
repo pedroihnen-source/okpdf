@@ -5,7 +5,7 @@
 <title>OKPDF</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="description" content="Lector y editor de PDF. Los archivos no salen de tu dispositivo.">
-<meta name="theme-color" content="#22309c">
+<meta name="theme-color" content="#07080c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="OKPDF">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-180.png">
 <link rel="icon" type="image/svg+xml" href="icon-small.svg">
@@ -74,7 +74,8 @@
 
   <section id="start">
     <div class="sheet" id="drop">
-      <img class="logo" src="icon.svg" alt="" width="148" height="148">
+     <div class="say">
+      <img class="logo" src="icon.svg" alt="" width="72" height="72">
       <h1>Abre un PDF y déjalo listo</h1>
       <p>Lee, resalta, escribe, firma, llena formularios y ordena páginas. Arrastra tus archivos hasta aquí o elígelos.</p>
       <div class="row">
@@ -84,6 +85,28 @@
       </div>
       <button id="sBack" class="link" hidden></button>
       <p class="fine">Si eliges varios, se unen en ese orden. Los archivos se procesan en tu navegador: no se suben a ningún servidor.</p>
+     </div>
+     <svg class="hero" viewBox="0 0 560 580" aria-hidden="true">
+       <defs>
+         <linearGradient id="hO" gradientUnits="userSpaceOnUse" x1="150" y1="440" x2="410" y2="150"><stop stop-color="#0cf2ff"/><stop offset=".5" stop-color="#03a6fc"/><stop offset="1" stop-color="#0066ff"/></linearGradient>
+         <linearGradient id="hP" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d9dde8"/></linearGradient>
+         <clipPath id="hC"><rect x="150" y="66" width="260" height="440" rx="14"/></clipPath>
+         <clipPath id="hR"><path clip-rule="evenodd" d="M280 65a225 225 0 1 0 0 450 225 225 0 1 0 0-450ZM280 147a143 143 0 1 1 0 286 143 143 0 1 1 0-286Z"/></clipPath>
+       </defs>
+       <circle cx="280" cy="290" r="184" fill="none" stroke="url(#hO)" stroke-width="82"/>
+       <g clip-path="url(#hR)"><rect x="158" y="72" width="264" height="440" rx="18" transform="rotate(9 280 290)" fill="#001a5c" opacity=".42"/></g>
+       <g transform="rotate(9 280 290)">
+         <rect x="150" y="66" width="260" height="440" rx="14" fill="url(#hP)"/>
+         <rect x="180" y="100" width="132" height="20" rx="6" fill="#101116"/>
+         <g fill="#b9bdca"><rect x="180" y="140" width="200" height="9" rx="4.500"/><rect x="180" y="160" width="186" height="9" rx="4.500"/><rect x="180" y="216" width="196" height="9" rx="4.500"/><rect x="180" y="236" width="118" height="9" rx="4.500"/></g>
+         <rect x="172" y="180" width="178" height="25" rx="6" fill="#ffe14d"/><rect x="180" y="188" width="162" height="9" rx="4.500" fill="#6b5a00"/>
+         <rect x="180" y="268" width="26" height="26" rx="8" fill="#0a62ff"/><path d="m187 281 5 5 9-10" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/><rect x="218" y="277" width="112" height="9" rx="4.500" fill="#b9bdca"/>
+         <path d="M192 356c22-30 40-52 34-22-5 24-18 34-8 30 16-8 22-34 32-32 8 2-8 30 4 28 14-2 18-26 28-22 8 4-6 22 6 22 16 0 30-16 58-20" fill="none" stroke="#0a3fd0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+         <rect x="180" y="378" width="200" height="2.500" fill="#8b8c96"/>
+         <g clip-path="url(#hC)"><path d="M96 290a184 184 0 0 0 368 0" transform="rotate(-9 280 290) translate(0 -14)" fill="none" stroke="#0a1230" stroke-width="86" opacity=".3"/></g>
+       </g>
+       <path d="M96 290a184 184 0 0 0 368 0" fill="none" stroke="url(#hO)" stroke-width="82"/>
+     </svg>
     </div>
   </section>
 </main>
