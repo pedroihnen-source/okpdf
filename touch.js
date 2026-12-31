@@ -13,7 +13,7 @@ const Touch = {
     $('viewer').addEventListener('touchmove', e => { if (Items.abort && e.cancelable) e.preventDefault(); }, { passive: false });
     // Los botones de letra y color no cierran el teclado ni la edición
     const box = $('props'); box.addEventListener('pointerdown', () => { this.toProps = true; }); box.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); }); document.addEventListener('pointerdown', e => { if (!e.target.closest('#props')) this.toProps = false; }, true);
-    $('thumbTip').textContent = 'Mantén presionada una página para moverla'; this.keyboard(); this.sideTip();
+    $('thumbTip').textContent = 'Mantén presionada una página para moverla'; this.keyboard(); this.sideTip(); this.hold();
   },
 
   /* Con el dedo, estas acciones esperan al toque completo: así deslizar mueve la página en vez de escribir en ella,
@@ -29,24 +29,27 @@ const Touch = {
   sideTip() {
     let a = null; const v = $('viewer');
     v.addEventListener('touchstart', e => { a = e.touches.length === 1 && Items.tool === 'select' ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
-    v.addEventListener('touchmove', e => { if (!a || e.touches.length !== 1 || Items.abort) return; const x = Math.abs(e.touches[0].clientX - a[0]), y = Math.abs(e.touches[0].clientY - a[1]); if (x < 50 || x < 2 * y) return; a = null; if (this.sided || v.scrollWidth <= v.clientWidth + 40) return; this.sided = true; toast('Para ir hacia los lados, usa dos dedos. Con dos toques, la hoja se ajusta al ancho.', 6000); }, { passive: true });
+    v.addEventListener('touchmove', e => { if (!a || e.touches.length !== 1 || Items.abort) return; const x = Math.abs(e.touches[0].clientX - a[0]), y = Math.abs(e.touches[0].clientY - a[1]); if (x < 50 || x < 2 * y) return; a = null; if (this.sided || v.scrollWidth <= v.clientWidth + 40) return; this.sided = true; toast('Para ir hacia los lados, usa dos dedos. Si tocas el porcentaje de abajo, la hoja se ajusta al ancho.', 6000); }, { passive: true });
   },
   /* Mientras se dibuja o se mueve algo, la página no se desliza. El oyente va en el elemento tocado porque al redibujar sale del documento */
   still(t) { const no = e => { if (Items.abort && e.cancelable) e.preventDefault(); }, off = () => { t.removeEventListener('touchmove', no); t.removeEventListener('touchend', off); t.removeEventListener('touchcancel', off); }; t.addEventListener('touchmove', no, { passive: false }); t.addEventListener('touchend', off); t.addEventListener('touchcancel', off); },
   tap(e) {
-    if (!this.at || Math.hypot(e.clientX - this.at[0], e.clientY - this.at[1]) > 12) return; const from = this.at; this.at = null;
+    if (!this.at || Math.hypot(e.clientX - this.at[0], e.clientY - this.at[1]) > 12) return; this.at = null;
     const ev = { button: 0, pointerType: 'tap', clientX: e.clientX, clientY: e.clientY, target: document.elementFromPoint(e.clientX, e.clientY) || e.target, preventDefault() {} };
     if (this.waiting) {
       this.waiting = false; const fix = Items.tool === 'fix' && !Items.editing; if (fix) this.holdKeys(); const r = Items.down(ev);
-      if (fix) Promise.resolve(r).finally(() => { if (!Items.editing) this.keys.blur(); }); else if (Items.tool === 'select' && !Items.sel) this.double(from); return;
+      if (fix) Promise.resolve(r).finally(() => { if (!Items.editing) this.keys.blur(); }); return;
     }
     // Segundo toque sobre algo ya elegido: editarlo
     const f = Items.tool === 'select' && Items.at(ev); if (f?.it && f.it.id === this.was && !ev.target.dataset?.h) { if (f.it.t === 'text') Items.edit(f.w, f.it); else if (f.it.t === 'note') Notes.edit(f.w, f.it); }
   },
-  /* Doble toque: acerca donde se tocó, o vuelve al ancho */
-  double([x, y]) {
-    const l = this.last, now = Date.now(); this.last = { x, y, now }; if (!l || now - l.now > 330 || Math.hypot(x - l.x, y - l.y) > 30) return; this.last = null; getSelection().removeAllRanges();
-    if (Viewer.fit) Viewer.zoom(Viewer.scale * 2.2, { clientX: x, clientY: y }); else { Viewer.fit = true; Viewer.fitWidth(); }
+  /* Tocar la página, una o más veces, nunca la corre de lado: tampoco cuando Safari elige una palabra y quiere mostrarla.
+     Se exceptúa escribir, porque el texto tiene que quedar a la vista. */
+  hold() {
+    let x = null, scale, until; const v = $('viewer');
+    document.addEventListener('touchstart', e => { x = e.touches.length === 1 && v.contains(e.target) ? v.scrollLeft : null; scale = Viewer.scale; until = Infinity; }, { passive: true, capture: true });
+    document.addEventListener('touchend', () => { until = Date.now() + 900; }, { passive: true, capture: true });
+    v.addEventListener('scroll', () => { if (x === null || Date.now() > until || Viewer.scale !== scale || this.pinching || Items.editing || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return; if (v.scrollLeft !== x) v.scrollLeft = x; }, { passive: true });
   },
   /* iOS solo abre el teclado durante el toque; este campo lo sostiene mientras se lee la línea por corregir */
   holdKeys() { this.keys ??= document.body.appendChild(el('input', { className: 'keys', tabIndex: -1, ariaHidden: 'true' })); this.keys.focus({ preventScroll: true }); },
