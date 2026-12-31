@@ -1,20 +1,17 @@
 /* Modo de lectura (solo la hoja, sin panel ni menús) y regreso a la pantalla de inicio. */
 const Focus = {
-  on: false, t: 0,
+  on: false,
   init() {
-    $('bLect').onclick = $('mLect').onclick = () => this.set(true); $('fExit').onclick = () => this.set(false);
+    $('bLect').onclick = $('bLect2').onclick = $('mLect').onclick = () => this.set(true); $('fExit').onclick = () => this.set(false);
     $('fHome').onclick = $('bHome').onclick = () => Home.show();
-    // La barrita se atenúa sola, pero nunca desaparece: siempre hay cómo salir
-    for (const e of ['pointerdown', 'pointermove']) document.addEventListener(e, () => { if (this.on) this.wake(); }, { passive: true });
   },
   set(on) {
-    if (on === this.on || on && !doc.pages.length) return; const v = $('viewer'), top = v.scrollTop, was = [v.scrollLeft, v.clientWidth];
+    if (on === this.on || on && !doc.pages.length) return; const v = $('viewer'), top = v.scrollTop, was = [v.scrollLeft, v.clientWidth], from = document.body.classList.contains('organizing') ? Viewer.cur : null;
     if (on) { Items.endEdit(); Notes.close(); Finder.close(); setView('read'); Items.setTool('select'); Items.dropSelection(); Panel.up = false; Panel.show(Panel.tab); }
     this.on = on; document.body.classList.toggle('focusing', on); v.scrollTop = top;
     if (Viewer.fit) Viewer.fitWidth(); else if (Viewer.isReal()) Viewer.place(); else v.scrollLeft = was[0] + (was[1] - v.clientWidth) / 2;
-    Viewer.track(true); if (on) { this.wake(); v.focus({ preventScroll: true }); } else $('bLect').focus({ preventScroll: true });
-  },
-  wake() { const b = $('focusBar'); b.classList.remove('calm'); clearTimeout(this.t); this.t = setTimeout(() => b.classList.add('calm'), 3000); }
+    Viewer.track(true); if (from !== null) Viewer.go(from); if (on) v.focus({ preventScroll: true });
+  }
 };
 
 /* El documento sigue abierto detrás del inicio, con sus cambios: «Seguir con…» vuelve donde estaba */
