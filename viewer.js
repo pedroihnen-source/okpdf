@@ -69,8 +69,10 @@ const Viewer = {
   reload(srcId) { for (const w of this.views.values()) if (w.page.src === srcId) { w.pdf = w.vp = null; w.layout(); } },
   track(force) {
     const v = $('viewer'); if (!v.clientHeight) return;
-    const mid = v.getBoundingClientRect().top + v.clientHeight * .35; let lo = 0, hi = doc.pages.length - 1;
-    while (lo < hi) { const m = (lo + hi) >> 1; this.views.get(doc.pages[m].id).el.getBoundingClientRect().bottom < mid ? lo = m + 1 : hi = m; }
+    // La página actual es la primera que se ve al menos a la mitad o que pasa del tercio de arriba; al final del documento, la última
+    const top = v.getBoundingClientRect().top, mid = top + v.clientHeight * .35; let lo = 0, hi = doc.pages.length - 1;
+    if (v.scrollTop > 0 && v.scrollTop >= v.scrollHeight - v.clientHeight - 2) lo = hi;
+    while (lo < hi) { const m = (lo + hi) >> 1, r = this.views.get(doc.pages[m].id).el.getBoundingClientRect(); r.bottom < mid && (r.top + r.bottom) / 2 < top ? lo = m + 1 : hi = m; }
     if (lo === this.cur && !force) return; this.cur = lo;
     if (document.activeElement !== $('pnum') || force) $('pnum').value = lo + 1;
     $('fNum').textContent = lo + 1 + ' de ' + doc.pages.length; $('bPrev').disabled = lo === 0; $('bNext').disabled = lo === doc.pages.length - 1;

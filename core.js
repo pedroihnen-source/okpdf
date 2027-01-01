@@ -144,9 +144,9 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
   Store.saveState(); return true;
 }
 async function start(pages, name, forms = {}, marks = {}) {
-  doc = { pages, forms, ...marks }; past = []; future = []; current = snap(); clean = current;
+  Focus.set(false); doc = { pages, forms, ...marks }; past = []; future = []; current = snap(); clean = current;
   docName = name; $('fname').value = name;
-  Focus.set(false); document.body.classList.remove('empty'); setView('read'); $('toast').classList.remove('on');
+  document.body.classList.remove('empty'); setView('read'); $('toast').classList.remove('on');
   Items.dropSelection(); Items.setTool('select'); Viewer.reset(); Organizer.reset(); afterChange();
 }
 function setView(v) {
