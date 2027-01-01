@@ -53,7 +53,7 @@ const Sync = {
   },
   async ask() {
     if (!navigator.onLine) return toast('Para sincronizar necesitas conexión a internet.'); if (this.token() && this.st.on) { const ok = await this.run(); return toast(ok ? 'Lecturas sincronizadas.' : this.bad || 'Google pide el permiso de nuevo. Toca Sincronizar otra vez.'); }
-    if (!this.st.on && !await this.tell()) return; if (current !== clean && doc.pages.length) { if (!Store.allowed()) return Home.leave(() => Drive.go(null, true)); await Store.flush().catch(() => {}); } Drive.go(null, true);
+    if (!this.st.on && !await this.tell()) return; if (current !== clean && doc.pages.length) { if (!Store.allowed() || !await Store.keep()) return Home.leave(() => Drive.go(null, true)); } Drive.go(null, true);
   },
   tell() {
     return new Promise(res => { const d = el('dialog', {}), y = el('button', { type: 'button', className: 'main', textContent: 'Seguir con Google' }), n = el('button', { type: 'button', textContent: 'Ahora no' }); let out = false; d.append(el('h2', { textContent: 'Las mismas lecturas en iPhone y iPad' }), el('p', { textContent: `OKPDF guardará tu lista y la página de cada libro en tu Google Drive, en el archivo «${this.FILE}». Tus libros no se suben.` }), el('p', { textContent: 'Haz lo mismo en tu otro dispositivo, con la misma cuenta de Google.' }), el('div', { className: 'row end' }, n, y)); document.body.append(d); y.onclick = () => { out = true; d.close(); }; n.onclick = () => d.close(); d.onclose = () => { d.remove(); res(out); }; d.showModal(); });

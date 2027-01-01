@@ -4,7 +4,7 @@
 const Shelf = {
   MAX: 30, ROOM: 300e6, BIG: 100e6, items: [], db: null, cur: '', // cur: la llave del documento abierto, aunque se le hayan agregado páginas de otros archivos
   open() { return this.db ??= new Promise((ok, no) => { const r = indexedDB.open('okpdf-libros', 1); r.onupgradeneeded = () => { r.result.createObjectStore('info', { keyPath: 'id' }); r.result.createObjectStore('file'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); },
-  async run(mode, fn) { const t = (await this.open()).transaction(['info', 'file'], mode), q = fn(t.objectStore('info'), t.objectStore('file')); return new Promise((ok, no) => { t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }); },
+  async run(mode, fn) { let t; try { t = (await this.open()).transaction(['info', 'file'], mode); } catch { this.db = null; t = (await this.open()).transaction(['info', 'file'], mode); } const q = fn(t.objectStore('info'), t.objectStore('file')); return new Promise((ok, no) => { t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }); },
   seen(x) { const m = Reading.all()[x.key]; return Math.max(x.at || 0, m?.[2] || 0); },
   place: x => x.kind === 'epub' || x.place !== 'desk' ? 'lib' : 'desk', in(t) { return this.items.filter(x => this.place(x) === t); },
   spot() { const s = this.now(), x = s?.key && this.items.find(x => x.key === s.key); return x ? this.place(x) : Home.spot; },
@@ -80,7 +80,7 @@ const Shelf = {
   },
   async send(x, mine) {
     const s = this.now(); if (!$('busy').hidden) return; if (mine?.live) return x.kind === 'epub' ? Book.send() : Share.send('any'); if (mine?.dirty) { toast('Tiene cambios sin guardar. Ábrelo y envíalo con Compartir.', 7000); return; }
-    if (x.drive && s?.live && s.dirty) { if (!Store.allowed()) return toast('Guarda primero los cambios del documento abierto.', 7000); await Store.flush().catch(() => {}); } // se puede pasar por Google
+    if (x.drive && s?.live && s.dirty) { if (!Store.allowed() || !await Store.keep()) return toast('Guarda primero los cambios del documento abierto.', 7000); } // se puede pasar por Google
     if (x.drive) return window.Drive?.again ? Drive.again({ ...x.drive, send: true }) : toast('Los libros de Google Drive se envían desde la app web.'); let b; try { b = await this.run('readonly', (i, f) => f.get(x.id)); } catch (e) { console.warn(e); }
     if (!b) return toast('Este dispositivo borró la copia de ese libro. Ábrelo de nuevo desde tus archivos.', 8000); return Share.file(x.name, b);
   },

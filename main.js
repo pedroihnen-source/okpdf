@@ -63,7 +63,7 @@ addEventListener('DOMContentLoaded', async () => {
   });
 
   // Aviso solo si el trabajo se perdería: sin copia local y con cambios
-  addEventListener('beforeunload', e => { if (current !== clean && !Store.allowed()) e.preventDefault(); });
+  addEventListener('beforeunload', e => { if (doc.pages.length && current !== clean && !Store.safe()) e.preventDefault(); });
 
   // Instalada desde Claude como app de escritorio: icono propio en el Dock
   window.claude?.use?.('desktop').then(async d => {

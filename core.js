@@ -150,7 +150,7 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
 }
 async function start(pages, name, forms = {}, marks = {}) {
   Book.close(); Focus.set(false); Home.pending = ''; doc = { pages, forms, ...marks }; past = []; future = []; current = snap(); clean = current;
-  docName = name; $('fname').value = name;
+  docName = name; $('fname').value = name; Store.told = false;
   document.body.classList.remove('empty'); setView('read'); $('toast').classList.remove('on');
   Items.dropSelection(); Items.setTool('select'); Viewer.reset(); Organizer.reset(); afterChange();
 }
@@ -164,9 +164,11 @@ function setView(v) {
 const Store = {
   db: null, t: 0,
   open() { return this.db ??= new Promise((ok, no) => { const r = indexedDB.open('okpdf', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); },
+  // iOS a veces cierra la base por su cuenta: se abre de nuevo una vez antes de darla por perdida
+  async begin(mode) { for (let n = 0; ; n++) try { return (await this.open()).transaction('s', mode); } catch (e) { this.db = null; if (n) throw e; } },
   async run(mode, fn) {
-    const t = (await this.open()).transaction('s', mode), q = fn(t.objectStore('s'));
-    return new Promise((ok, no) => { t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); });
+    const t = await this.begin(mode), q = fn(t.objectStore('s'));
+    return new Promise((ok, no) => { t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error || Error('La base no respondió')); });
   },
   // Un PDF con contraseña no se guarda: quedaría copia de un archivo que alguien quiso proteger
   allowed: () => ![...sources.values()].some(s => s.password),
@@ -175,33 +177,50 @@ const Store = {
   // Sin copia: un PDF de un sitio web que no se ha modificado, o uno de Google Drive sin cambios por guardar (y se borra la que hubiera)
   skip() { if (this.drive) { if (current !== clean) return false; this.clear(); return true; } return !!this.url && current === clean && !past.length; },
   saveState() {
-    clearTimeout(this.t);
-    this.t = setTimeout(() => { if (doc.pages.length && !this.skip()) this.flush().catch(e => console.warn('Sin copia local', e)); }, 500);
+    clearTimeout(this.t); this.mark();
+    this.t = setTimeout(() => { if (doc.pages.length && !this.skip()) this.keep(); }, 500);
+  },
+  /* Hay cambios y ninguna copia que los respalde: se dice una vez por documento, y el botón Guardar queda con una señal hasta guardar */
+  lost: false, told: false, safe() { return !this.lost && this.allowed(); },
+  mark() { document.body.classList.toggle('unsafe', doc.pages.length > 0 && current !== clean && !this.safe()); },
+  keep() {
+    return this.flush().then(() => { this.lost = false; return true; }, e => { console.warn('Sin copia local', e); this.lost = true; return false; }).then(ok => {
+      this.mark(); if (!this.told && document.body.classList.contains('unsafe')) { this.told = true; toast(this.allowed() ? 'No pude guardar una copia de tus cambios en este dispositivo; puede faltar espacio. Guarda el PDF antes de cerrar OKPDF o de abrir otro.' : 'Este PDF tiene contraseña, así que OKPDF no deja copia de tus cambios en este dispositivo. Guárdalo antes de cerrar.', 10000); } return ok;
+    });
   },
   async flush() {
-    const live = [...sources.values()], ok = this.allowed(), t = (await this.open()).transaction('s', 'readwrite'), o = t.objectStore('s'), q = o.get('state');
-    q.onsuccess = () => {
+    const live = [...sources.values()], ok = this.allowed(), t = await this.begin('readwrite'), o = t.objectStore('s'), q = o.get('state');
+    let why; q.onsuccess = () => { try {
       const mine = q.result?.sid === this.sid; if (!ok) { if (mine) o.clear(); this.written.clear(); return; }
       if (!mine) { o.clear(); this.written.clear(); }
       for (const id of this.written) if (!sources.has(id)) { o.delete('src:' + id); this.written.delete(id); }
       for (const s of live) if (!this.written.has(s.id)) { o.put({ id: s.id, name: s.name, bytes: s.bytes, key: s.key }, 'src:' + s.id); this.written.add(s.id); }
       o.put({ sid: this.sid, url: this.url, drive: this.drive, shelf: true, lib: Home.spot === 'lib', key: Shelf.cur, dirty: current !== clean, doc, pictures, docName, at: Date.now() }, 'state');
-    };
-    t.onabort = t.onerror = () => this.written.clear();
+    } catch (e) { why = e; t.abort(); } };
+    return new Promise((ok, no) => { t.oncomplete = () => ok(); t.onabort = t.onerror = () => { this.written.clear(); no(why || t.error || Error('La base no respondió')); }; });
   },
   clear() { clearTimeout(this.t); this.written.clear(); return this.run('readwrite', o => o.clear()).catch(() => {}); },
   peek() { return this.run('readonly', o => o.get('state')).catch(() => null); },
   async restore() {
-    const st = await this.peek(); if (!st) return;
+    let st, begun = false; const added = []; try { st = await this.run('readonly', o => o.get('state')); } catch (e) { console.warn(e); return this.failed('ese documento', () => this.restore()); }
+    if (!st?.doc) { toast('Esa copia ya no está en este dispositivo. Abre el archivo de nuevo.', 7000); Shelf.session = null; $('sBack').hidden = true; return Shelf.draw(); }
     busy('Recuperando ' + st.docName);
     try {
       for (const id of new Set(st.doc.pages.map(p => p.src))) {
-        const s = await this.run('readonly', o => o.get('src:' + id));
-        const key = s.key || Reading.print(s.bytes); (await addSource(s.name, s.bytes, id)).key = key; // las copias de antes de 1.9.5 no traen huella
+        const s = await this.run('readonly', o => o.get('src:' + id)); if (!s) throw Error('Falta el archivo en la copia');
+        const key = s.key || Reading.print(s.bytes); if (!sources.has(id)) added.push(id); (await addSource(s.name, s.bytes, id)).key = key; // las copias de antes de 1.9.5 no traen huella
       }
-      Object.assign(pictures, st.pictures); this.url = st.url || ''; this.drive = st.drive || null; Shelf.cur = st.key ?? ''; await start(st.doc.pages, st.docName, st.doc.forms, { num: st.doc.num, mark: st.doc.mark }); if (st.dirty ?? this.drive) clean = ''; // tenía cambios sin guardar
+      Object.assign(pictures, st.pictures); this.url = st.url || ''; this.drive = st.drive || null; Shelf.cur = st.key ?? ''; begun = true; await start(st.doc.pages, st.docName, st.doc.forms, { num: st.doc.num, mark: st.doc.mark }); if (st.dirty ?? this.drive) clean = ''; // tenía cambios sin guardar
       const last = [...sources.values()].filter(s => s.key).map(s => [s, Reading.find(s)]).filter(x => x[1]).sort((a, b) => b[1][2] - a[1][2])[0]; if (last) Reading.back(...last);
-    } catch (e) { console.warn(e); toast('No pude recuperar ese documento. Ábrelo de nuevo.'); this.clear(); $('sBack').hidden = true; }
+    } catch (e) { // la copia no se toca: es lo único que queda de esos cambios
+      console.warn(e); for (const id of begun ? [...sources.keys()] : added) { sources.get(id)?.pdf?.loadingTask?.destroy(); sources.delete(id); }
+      if (begun) { doc = { pages: [], forms: {} }; past = []; future = []; current = clean = snap(); Shelf.cur = ''; this.mark(); clearTimeout(this.t); document.body.classList.remove('reading', 'organizing'); document.body.classList.add('empty'); if (st.dirty) Home.pending = st.docName; }
+      busy(); return this.failed(st.docName, () => this.restore(), st.dirty);
+    }
     busy();
+  },
+  failed(name, again, dirty = true) {
+    const d = $('dBack'); $('backT').textContent = `La copia de «${name}» sigue en este dispositivo${dirty ? ', con los cambios que no habías guardado' : ''}. Prueba otra vez, ahora o más tarde. Si la descartas, ${dirty ? 'esos cambios se pierden' : 'tendrás que abrir el archivo de nuevo'}.`;
+    $('backGo').onclick = () => { d.close(); again(); }; $('backNo').onclick = async () => { d.close(); await this.clear(); Shelf.session = null; Home.pending = ''; $('sBack').hidden = true; Shelf.draw(); }; if (!d.open) d.showModal();
   }
 };

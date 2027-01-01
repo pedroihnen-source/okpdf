@@ -203,7 +203,7 @@ const Book = {
     return Store.run('readwrite', o => { o.clear(); Store.written.clear(); Store.written.add('epub'); o.put({ name, bytes, key: this.key }, 'src:epub'); return o.put({ sid: Store.sid, book: this.name, at: Date.now() }, 'state'); });
   },
   async restore() {
-    busy('Recuperando el libro'); try { const s = await Store.run('readonly', o => o.get('src:epub')); await this.open(s.name, s.bytes, s.key, false); Store.written.add('epub'); } catch (e) { console.warn(e); toast('No pude recuperar ese libro. Ábrelo de nuevo.'); Store.clear(); $('sBack').hidden = true; } busy();
+    busy('Recuperando el libro'); try { const s = await Store.run('readonly', o => o.get('src:epub')); await this.open(s.name, s.bytes, s.key, false); Store.written.add('epub'); } catch (e) { console.warn(e); busy(); return Store.failed(Shelf.items.find(x => x.key === Shelf.session?.key)?.title || 'ese libro', () => this.restore(), false); } busy();
   },
   why: e => e.locked ? 'El libro tiene la protección de la tienda donde se compró (DRM) y solo se abre en la app de esa tienda.' : e.other ? 'No es un PDF, una imagen ni un libro ePub.' : `El libro puede estar dañado. Detalle: ${String(e.message || e.name).slice(0, 120)}`,
 
