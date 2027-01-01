@@ -96,11 +96,12 @@ const Touch = {
 
   /* Resaltar deslizando el dedo sobre el texto, sin la selección del sistema */
   mark(e, w) {
-    const a = this.letter(w, e.clientX, e.clientY); if (!a) return; const x0 = e.clientX, y0 = e.clientY; let it = null; const drop = () => { if (it) w.page.items = w.page.items.filter(i => i !== it); };
+    const a = this.letter(w, e.clientX, e.clientY); if (!a) return; const x0 = e.clientX, y0 = e.clientY; let it = null, said = ''; const drop = () => { if (it) w.page.items = w.page.items.filter(i => i !== it); };
     Items.track(e, m => {
       if (!it && Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return; const b = this.letter(w, m.clientX, m.clientY); if (!b) return; const [p, q] = a.k < b.k || (a.k === b.k && a.o <= b.o) ? [a, b] : [b, a], r = document.createRange(); r.setStart(w.texts[p.k].firstChild, p.o); r.setEnd(w.texts[q.k].firstChild, q.o);
       const h = Items.rectsIn(w, r); if (!h) return; if (!it) it = Items.add(w, { t: 'hl', color: Items.style.mark, ...h }); else Object.assign(it, h); w.drawItems();
-    }, () => { if (it) { Viewer.refresh(w.page.id); commit(); } }, () => { drop(); w.drawItems(); });
+      said = Dict.whole(r);
+    }, () => { if (it) { Viewer.refresh(w.page.id); commit(); Dict.offer(said, true); } }, () => { drop(); w.drawItems(); });
   },
   letter(w, x, y) {
     let best = null, min = Infinity; (w.texts || []).forEach((n, k) => { if (!n.firstChild?.length) return; const r = n.getBoundingClientRect(); if (!r.width) return; const d = Math.max(r.top - y, 0, y - r.bottom) * 4 + Math.max(r.left - x, 0, x - r.right); if (d < min) { min = d; best = k; } }); if (best === null) return null;
