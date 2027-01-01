@@ -27,9 +27,10 @@
   addEventListener('DOMContentLoaded', () => {
     if (Touch.on) {
       if (can(new File(['%PDF-'], 'a.pdf', { type: 'application/pdf' }))) $('bShare').onclick = e => { e.stopPropagation(); $('more').hidden = true; Share.send('any'); };
-      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor.\nVersión 1.24.5`;
+      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor.\nVersión 1.24.6`;
       $('sBack').className = 'big';
     }
+    const priv = el('a', { href: 'privacidad.html', textContent: 'Privacidad' }); priv.onclick = e => { e.preventDefault(); Home.leave(() => location.assign(priv.href)); }; document.querySelector('.sheet .fine').append('\n', priv);
     if (ios && !installed) $('sBack').after(el('p', { className: 'howto' }, el('b', { textContent: 'Instálala en la pantalla de inicio' }), el('br'), 'En Safari, toca Compartir (puede estar dentro del botón ···) y luego Agregar a inicio.'));
   });
   // Al salir de la app, iOS puede cerrarla: guardar altiro la copia local
