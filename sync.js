@@ -21,7 +21,7 @@ const Sync = {
   },
   async apply(all) {
     const read = Reading.all(), local = Shelf.items, out = [], put = []; for (const [k, r] of Object.entries(all.read)) if (r[2] > (read[k]?.[2] || 0)) { if (read[k] && (read[k][0] !== r[0] || read[k][1] !== r[1])) this.moved.add(k); read[k] = r; } Reading.write(read);
-    for (const [id, b] of Object.entries(all.books)) { const same = local.find(x => x.id === id), twin = local.find(x => x.key === b.key && x.id !== id); if (same) { if (b.at > same.at) put.push({ ...same, at: b.at }); } else if (!twin || twin.away && b.drive) { if (twin) out.push(twin.id); put.push({ id, ...b, size: 0, ...(!b.drive && { away: true }) }); } }
+    for (const [id, b] of Object.entries(all.books)) { const same = local.find(x => x.id === id), twin = local.find(x => x.key === b.key && x.id !== id); if (same) { if (b.at > same.at) put.push({ ...same, ...b }); } else if (!twin || twin.away && b.drive) { if (twin) out.push(twin.id); put.push({ id, ...b, size: 0, ...(!b.drive && { away: true }) }); } }
     for (const x of local) if (!x.size && all.gone[x.key] && !all.books[x.id]) out.push(x.id); // una copia guardada en este dispositivo no se borra desde otro
     const next = [...local.filter(x => !out.includes(x.id) && !put.some(p => p.id === x.id)), ...put].sort((a, b) => this.seen(b, read) - this.seen(a, read)), keep = put.filter(p => p.size || next.indexOf(p) < Shelf.MAX); await Shelf.run('readwrite', i => { for (const id of out) i.delete(id); for (const p of keep) i.put(p); }); await Shelf.load(); Shelf.draw();
   },
