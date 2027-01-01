@@ -28,7 +28,7 @@
     if (Touch.on) {
       if (can(new File(['%PDF-'], 'a.pdf', { type: 'application/pdf' }))) $('bShare').onclick = e => { e.stopPropagation(); $('more').hidden = true; Share.send('any'); };
       document.querySelector('.sheet h1 + p').textContent = 'Lee, resalta, escribe, firma, llena formularios y ordena páginas.';
-      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor. Versión 1.9.4.`;
+      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor. Versión 1.9.5.`;
       $('sBack').className = 'big';
     }
     if (ios && !installed) $('sBack').after(el('p', { className: 'howto' }, el('b', { textContent: 'Instálala en la pantalla de inicio' }), el('br'), 'En Safari, toca Compartir (puede estar dentro del botón ···) y luego Agregar a inicio.'));

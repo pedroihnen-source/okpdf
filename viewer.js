@@ -6,7 +6,7 @@ const Viewer = {
     const v = $('viewer');
     this.io = new IntersectionObserver(es => { for (const e of es) { const w = this.views.get(e.target.dataset.id); if (w) e.isIntersecting ? w.show() : w.hide(); } }, { root: v, rootMargin: '900px 0px' });
     this.tio = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) paintThumb(e.target); }, { root: $('thumbs'), rootMargin: '400px 0px' }); Panel.init();
-    v.addEventListener('scroll', () => this.track(), { passive: true });
+    v.addEventListener('scroll', () => { this.track(); Reading.later(); }, { passive: true });
     v.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); this.zoom(this.scale * Math.exp(-e.deltaY / 300), e); }, { passive: false });
     let t, was = 0; new ResizeObserver(() => { if (v.clientWidth === was) return; was = v.clientWidth; Touch.room(); clearTimeout(t); t = setTimeout(() => { if (this.fit && document.body.classList.contains('reading')) this.fitWidth(); }, 80); }).observe(v);
     $('bPrev').onclick = () => this.go(this.cur - 1); $('bNext').onclick = () => this.go(this.cur + 1);

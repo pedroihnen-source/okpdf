@@ -124,7 +124,7 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
       const isImg = (bytes[0] === 0x89 && bytes[1] === 0x50) || (bytes[0] === 0xff && bytes[1] === 0xd8) || /^ftyp(hei|mif)/.test(String.fromCharCode(...bytes.subarray(4, 11)));
       if (!isImg && !new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF')) throw Object.assign(Error('otro formato'), { other: true });
       if (isImg) bytes = await imageToPdf(bytes);
-      const src = await addSource(f.name, bytes); await Reedit.unpack(src); fresh.push(src);
+      const key = Reading.print(bytes), src = await addSource(f.name, bytes); src.key = key; await Reedit.unpack(src); fresh.push(src);
     } catch (e) { if (!e.cancelled) { console.warn(e); failed.push(f.name); why ??= f.unread || e.empty ? 'unread' : e; } }
   }
   busy();
@@ -136,10 +136,10 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
     doc.pages.splice(at, 0, ...pages); Viewer.sync(); Organizer.sync(); commit();
     toast(pages.length === 1 ? 'Se agregó 1 página' : 'Se agregaron ' + pages.length + ' páginas');
   } else {
-    Store.url = url;
+    Store.url = url; Reading.now(); const was = fresh.length === 1 && Reading.find(fresh[0]);
     const keep = new Set(fresh.map(s => s.id));
     for (const [id, s] of sources) if (!keep.has(id)) { s.pdf.loadingTask.destroy(); sources.delete(id); }
-    await start(pages, fresh[0].name.replace(/\.[a-z]+$/i, '') + (fresh.length > 1 ? ' unido' : ''), {}, fresh.length === 1 ? fresh[0].marks : {}); Ocr.check();
+    await start(pages, fresh[0].name.replace(/\.[a-z]+$/i, '') + (fresh.length > 1 ? ' unido' : ''), {}, fresh.length === 1 ? fresh[0].marks : {}); if (was) Reading.back(fresh[0], was); Ocr.check();
   }
   Store.saveState(); return true;
 }
@@ -178,7 +178,7 @@ const Store = {
       const mine = q.result?.sid === this.sid; if (!ok) { if (mine) o.clear(); this.written.clear(); return; }
       if (!mine) { o.clear(); this.written.clear(); }
       for (const id of this.written) if (!sources.has(id)) { o.delete('src:' + id); this.written.delete(id); }
-      for (const s of live) if (!this.written.has(s.id)) { o.put({ id: s.id, name: s.name, bytes: s.bytes }, 'src:' + s.id); this.written.add(s.id); }
+      for (const s of live) if (!this.written.has(s.id)) { o.put({ id: s.id, name: s.name, bytes: s.bytes, key: s.key }, 'src:' + s.id); this.written.add(s.id); }
       o.put({ sid: this.sid, url: this.url, doc, pictures, docName, at: Date.now() }, 'state');
     };
     t.onabort = t.onerror = () => this.written.clear();
@@ -191,9 +191,9 @@ const Store = {
     try {
       for (const id of new Set(st.doc.pages.map(p => p.src))) {
         const s = await this.run('readonly', o => o.get('src:' + id));
-        await addSource(s.name, s.bytes, id);
+        (await addSource(s.name, s.bytes, id)).key = s.key;
       }
-      Object.assign(pictures, st.pictures); this.url = st.url || ''; await start(st.doc.pages, st.docName, st.doc.forms, { num: st.doc.num, mark: st.doc.mark });
+      Object.assign(pictures, st.pictures); this.url = st.url || ''; await start(st.doc.pages, st.docName, st.doc.forms, { num: st.doc.num, mark: st.doc.mark }); const last = [...sources.values()].filter(s => s.key).map(s => [s, Reading.find(s)]).filter(x => x[1]).sort((a, b) => b[1][2] - a[1][2])[0]; if (last) Reading.back(...last);
     } catch (e) { console.warn(e); toast('No pude recuperar ese documento. Ábrelo de nuevo.'); this.clear(); $('sBack').hidden = true; }
     busy();
   }
