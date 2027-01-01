@@ -2,7 +2,7 @@
    no necesita ventanas emergentes ni cookies de terceros. El permiso «drive.file» solo da acceso a los archivos que la persona elige.
    ID es el identificador público del cliente web de Google; no es una clave secreta. Vacío: el botón no aparece. */
 const Drive = {
-  ID: '', API: 'https://www.googleapis.com/drive/v3/files/', ASK: 'okpdf-drive-ida', KEY: 'okpdf-drive-permiso', back: null,
+  ID: '418046087649-956bl6g6inbj0aeiu52gp246bj5tlu8j.apps.googleusercontent.com', API: 'https://www.googleapis.com/drive/v3/files/', ASK: 'okpdf-drive-ida', KEY: 'okpdf-drive-permiso', back: null,
   get(s, k) { try { return JSON.parse(s.getItem(k)); } catch { return null; } },
   put(s, k, v) { try { v ? s.setItem(k, JSON.stringify(v)) : s.removeItem(k); } catch { /* sin memoria en este navegador */ } },
   /* La respuesta de Google viene en la dirección: se lee y se borra de inmediato */
