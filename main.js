@@ -34,11 +34,13 @@ addEventListener('DOMContentLoaded', async () => {
   $('fname').onchange = e => { docName = e.target.value.trim().replace(/\.pdf$/i, '') || docName; e.target.value = docName; Store.saveState(); };
   for (const b of document.querySelectorAll('dialog [data-x]')) b.onclick = () => { const d = b.closest('dialog'); d.returnValue = ''; d.close(); };
 
-  let depth = 0; const hasFiles = e => [...e.dataTransfer?.types || []].includes('Files');
-  addEventListener('dragenter', e => { if (hasFiles(e)) { depth++; document.body.classList.add('dragging'); } });
-  addEventListener('dragleave', e => { if (hasFiles(e) && --depth <= 0) { depth = 0; document.body.classList.remove('dragging'); } });
-  addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
-  addEventListener('drop', async e => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; document.body.classList.remove('dragging'); const add = Home.open() && (!Touch.ios || document.body.classList.contains('organizing')), f = await Main.load([...e.dataTransfer.files]); await ready;
+  let depth = 0, own = false; const veil = on => { if (!on) depth = 0; document.body.classList.toggle('dragging', on); }, hasFiles = e => [...e.dataTransfer?.types || []].includes('Files'), takes = e => hasFiles(e) || Touch.ios && !own && !e.target.closest?.('input,textarea'); // en el iPad hay apps que no declaran el archivo hasta soltarlo
+  addEventListener('dragstart', () => { own = true; }); addEventListener('dragend', () => { own = false; veil(false); });
+  addEventListener('dragenter', e => { if (takes(e)) { e.preventDefault(); depth++; veil(true); } });
+  addEventListener('dragleave', e => { if (takes(e) && --depth <= 0) veil(false); });
+  addEventListener('dragover', e => { if (takes(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  addEventListener('drop', async e => { if (!takes(e)) return; e.preventDefault(); veil(false); const kinds = [...e.dataTransfer.types].join(', ');
+    if (!e.dataTransfer.files.length) return toast('La otra app no entregó el archivo. Guárdalo en Archivos y ábrelo con Elegir archivos.' + (kinds ? ' Detalle: ' + kinds.slice(0, 80) : ''), 14000); const add = Home.open() && (!Touch.ios || document.body.classList.contains('organizing')), f = await Main.load([...e.dataTransfer.files]); await ready;
     // En el iPad, un adjunto arrastrado desde Mail se abre; solo en Páginas se agrega al documento
     add ? openFiles(f, { append: true }) : Home.leave(() => openFiles(f)); });
 
