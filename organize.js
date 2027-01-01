@@ -4,7 +4,7 @@ const Organizer = {
   init() {
     this.io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) paintThumb(e.target); }, { root: $('organizer'), rootMargin: '500px 0px' });
     const on = (id, fn) => $(id).onclick = fn;
-    on('oAdd', () => { Main.append = true; $('fileIn').click(); });
+    on('oAdd', () => Main.choose(true));
     on('oBlank', () => this.blank());
     on('oAll', () => { this.sel = this.sel.size === doc.pages.length ? new Set() : new Set(doc.pages.map(p => p.id)); this.sync(); });
     on('oRot', () => { for (const p of this.picked()) p.rot = (p.rot + 90) % 360; this.done(); });

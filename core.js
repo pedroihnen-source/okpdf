@@ -116,18 +116,19 @@ async function imageToPdf(bytes) {
 }
 async function openFiles(files, { append = false, at = doc.pages.length, url = '' } = {}) {
   files = [...files]; if (!files.length) return;
-  const fresh = [], failed = [];
+  const fresh = [], failed = []; let why;
   for (const f of files) {
     busy('Abriendo ' + f.name); await tick();
     try {
-      let bytes = new Uint8Array(await f.arrayBuffer());
-      const isImg = (bytes[0] === 0x89 && bytes[1] === 0x50) || (bytes[0] === 0xff && bytes[1] === 0xd8);
+      if (f.unread) throw f.unread; let bytes = new Uint8Array(await f.arrayBuffer()); if (!bytes.length) throw Object.assign(Error('vacío'), { empty: true });
+      const isImg = (bytes[0] === 0x89 && bytes[1] === 0x50) || (bytes[0] === 0xff && bytes[1] === 0xd8) || /^ftyp(hei|mif)/.test(String.fromCharCode(...bytes.subarray(4, 11)));
+      if (!isImg && !new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF')) throw Object.assign(Error('otro formato'), { other: true });
       if (isImg) bytes = await imageToPdf(bytes);
       const src = await addSource(f.name, bytes); await Reedit.unpack(src); fresh.push(src);
-    } catch (e) { if (!e.cancelled) { console.warn(e); failed.push(f.name); } }
+    } catch (e) { if (!e.cancelled) { console.warn(e); failed.push(f.name); why ??= f.unread || e.empty ? 'unread' : e; } }
   }
   busy();
-  if (failed.length) toast('No pude abrir ' + failed.join(', ') + '. Puede estar dañado o no ser un PDF.', 7000);
+  if (failed.length) toast('No pude abrir ' + failed.join(', ') + '. ' + (why === 'unread' ? 'El archivo llegó vacío.' + (Touch.ios ? ' Si está en iCloud, mantenlo presionado en Archivos, toca Descargar ahora y prueba otra vez.' : '') : why.other ? 'No es un PDF ni una imagen.' : `Puede estar dañado. Detalle: ${String(why.message || why.name).slice(0, 120)}`), 12000);
   if (!fresh.length) return;
   if (append || fresh.length > 1) for (const s of fresh) for (const it of (s.items || []).flat()) delete it?.grp;
   const pages = fresh.flatMap(pagesOf);

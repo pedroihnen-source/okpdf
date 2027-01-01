@@ -2,6 +2,7 @@
    Con mouse nada de esto actúa. */
 const Touch = {
   on: matchMedia('(pointer:coarse)').matches || matchMedia('(any-pointer:coarse)').matches && navigator.maxTouchPoints > 1 && /iP(hone|ad|od)|Mac/.test(navigator.platform),
+  ios: /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
   pen: false, was: null, toProps: false, told: false,
   finger: e => e.pointerType === 'touch' || e.pointerType === 'pen',
 

@@ -1,11 +1,24 @@
 /* Arranque, botones y atajos. */
-const Main = { append: false };
+const Main = {
+  append: false, picking: false,        // picking: el selector está abierto; recargar la página perdería lo elegido
+  choose(append) {
+    this.append = append; this.picking = true; const n = $('fileIn');
+    // iPhone y iPad: sin filtro, para que ningún PDF salga en gris, y de a uno, para que tocarlo baste para abrirlo. Al agregar páginas se pueden elegir varios.
+    if (Touch.ios) { n.removeAttribute('accept'); n.multiple = append; } n.click();
+  }
+};
 addEventListener('DOMContentLoaded', async () => {
   Touch.init(); Viewer.init(); Items.init(); Signature.init(); Organizer.init(); Finder.init(); Marks.init(); Stamps.init(); Notes.init(); Menu.init(); Ask.init(); Focus.init();
   const ready = Main.ready = Metrics.init();
-  const pick = append => { const go = () => { Main.append = append; $('fileIn').click(); }; append ? go() : Home.leave(go); };
+  const pick = append => { const go = () => Main.choose(append); append ? go() : Home.leave(go); };
   $('bOpen').onclick = $('sOpen').onclick = () => pick(false);
-  $('fileIn').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await ready; openFiles(f, { append: Main.append }); };
+  $('fileIn').onchange = async e => {
+    // Se lee todo antes de vaciar el campo: en iOS el archivo elegido es una copia temporal
+    const n = e.target, list = [...n.files]; busy(list.length > 1 ? 'Leyendo archivos' : 'Leyendo ' + (list[0]?.name || 'el archivo'));
+    const f = await Promise.all(list.map(async x => { try { return new File([await x.arrayBuffer()], x.name, { type: x.type }); } catch (err) { console.warn(err); return Object.assign(new File([], x.name), { unread: err }); } }));
+    n.value = ''; try { await ready; } finally { busy(); } try { await openFiles(f, { append: Main.append }); } finally { Main.picking = false; }
+  };
+  $('fileIn').addEventListener('cancel', () => { Main.picking = false; });
   $('sDemo').onclick = () => Home.leave(async () => { await ready; openFiles([new File([await samplePdf()], 'Ejemplo OKPDF.pdf')]); });
   $('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bSave').onclick = () => save(); $('bWord').onclick = saveWord;
   $('bRead').onclick = () => setView('read'); $('bOrg').onclick = () => setView('org');

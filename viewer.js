@@ -122,7 +122,7 @@ class PageView {
       const q = vp.rotation % 180; box.style.inset = 'auto'; box.style.left = box.style.top = 0; box.style.width = (q ? vp.height : vp.width) + 'px'; box.style.height = (q ? vp.width : vp.height) + 'px';
       this.canvasAfter(box); this.texts = this.textLayer.textDivs; this.el.classList.toggle('scan', !content.text.trim());
       this.buildOverlays(annots); Finder.mark(this);
-    } catch (e) { if (e.name !== 'RenderingCancelledException' && e.name !== 'AbortException' && !stale()) { console.warn(e); this.el.setAttribute('data-error', '1'); } }
+    } catch (e) { if (e.name !== 'RenderingCancelledException' && e.name !== 'AbortException' && !stale()) { console.warn(e); this.el.setAttribute('data-error', '1'); if (!Viewer.told) { Viewer.told = true; toast('No pude mostrar una página. Detalle: ' + String(e.message || e.name).slice(0, 120), 12000); } } }
   }
   canvasAfter(n) { this.el.querySelector('canvas').after(n); }
   /* Capas en la orientación original de la página; el giro del usuario se aplica con CSS */
