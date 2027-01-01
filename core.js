@@ -82,14 +82,16 @@ async function swapSource(src, bytes) {
 async function addSource(name, bytes, id = uid()) {
   const src = { id, name, bytes, password: undefined, meta: [] };
   const task = await readPdf(bytes);
-  let cancelled = false, abort; const aborted = new Promise((_, no) => abort = no);
+  let cancelled = false, abort; const aborted = new Promise((_, no) => abort = no); aborted.catch(() => {});
+  // PDF.js puede fallar fuera de su promesa (navegador antiguo): sin esto quedaría «Abriendo» para siempre
+  const broke = e => { if (/pdf\.min\.mjs/.test(e.filename || '')) abort(e.error || Error(e.message)); }; addEventListener('error', broke);
   task.onPassword = async (give, reason) => {
     const was = $('busyT').textContent; busy();
     const pw = await askPassword(name, reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD);
     if (pw === null) { cancelled = true; abort(Error('cancelado')); task.destroy(); return; }
     src.password = pw; busy(was); give(pw);
   };
-  try { src.pdf = await Promise.race([task.promise, aborted]); } catch (e) { if (cancelled) throw Object.assign(Error('cancelado'), { cancelled }); throw e; }
+  try { src.pdf = await Promise.race([task.promise, aborted]); } catch (e) { if (cancelled) throw Object.assign(Error('cancelado'), { cancelled }); throw e; } finally { removeEventListener('error', broke); }
   for (let i = 1; i <= src.pdf.numPages; i++) {
     const p = await src.pdf.getPage(i);
     src.meta.push({ view: p.view, rotate: p.rotate, unit: p.userUnit || 1 });

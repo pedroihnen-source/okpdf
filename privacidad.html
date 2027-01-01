@@ -8,7 +8,8 @@
 <link rel="icon" type="image/svg+xml" href="icon-small.svg">
 <link rel="stylesheet" href="fonts.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#07080c);--ink:light-dark(#14161d,#e9ebf2);--dim:light-dark(#555b6b,#a4a9b8);--line:light-dark(#dfe2ea,#262a36);--go:light-dark(#0a55e0,#6ea8ff)}
+:root{color-scheme:light dark;--L:initial;--D: ;;--bg:var(--L,#fff) var(--D,#07080c);--ink:var(--L,#14161d) var(--D,#e9ebf2);--dim:var(--L,#555b6b) var(--D,#a4a9b8);--line:var(--L,#dfe2ea) var(--D,#262a36);--go:var(--L,#0a55e0) var(--D,#6ea8ff)}
+@media (prefers-color-scheme:dark){:root{--L: ;--D:initial;}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Figtree,system-ui,sans-serif}
 main{max-width:42em;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 20px 64px}
 .back{display:inline-block;padding:10px 0;margin-bottom:12px}a{color:var(--go);overflow-wrap:anywhere}

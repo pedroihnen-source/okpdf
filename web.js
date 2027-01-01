@@ -27,7 +27,7 @@
   addEventListener('DOMContentLoaded', () => {
     if (Touch.on) {
       if (can(new File(['%PDF-'], 'a.pdf', { type: 'application/pdf' }))) $('bShare').onclick = e => { e.stopPropagation(); $('more').hidden = true; Share.send('any'); };
-      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor.\nVersión 1.25.0`;
+      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor.\nVersión 1.25.1`;
       $('sBack').className = 'big';
     }
     const priv = el('a', { href: 'privacidad.html', textContent: 'Privacidad' }); priv.onclick = e => { e.preventDefault(); Home.leave(() => location.assign(priv.href)); }; document.querySelector('.sheet .fine').append('\n', priv);
