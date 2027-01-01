@@ -7,6 +7,31 @@ async function libDoc(src, flatten) {
   if (flatten && d.catalog.get(N('AcroForm'))) { try { d.getForm().flatten(); } catch (e) { console.warn('No se pudo aplanar el formulario', e); } }
   return d;
 }
+/* Lo que se envía lleva lo escrito en el formulario como parte de la hoja: WhatsApp y varias vistas previas no dibujan los campos, y quien recibe los vería vacíos.
+   Los campos sin llenar siguen siendo campos. Cada uno por su cuenta: si uno falla, queda como estaba */
+async function pressForm(d) {
+  const L = PDFLib; if (!d.catalog.get(N('AcroForm'))) return false; const form = d.getForm(), home = new Map(), nums = a => a instanceof L.PDFArray ? a.asArray().map((_, i) => a.lookup(i)?.asNumber?.() ?? NaN) : []; let n = 0;
+  for (const page of d.getPages()) { const an = page.node.Annots(); if (an) for (let k = 0; k < an.size(); k++) home.set(an.lookup(k), page); }
+  const text = v => v instanceof L.PDFArray ? v.asArray().map((_, i) => text(v.lookup(i))).join('\n') : v instanceof L.PDFName ? v.decodeText() : v?.decodeText?.() ?? '';
+  for (const f of form.getFields()) try {
+    const a = f.acroField, type = a.getInheritableAttribute(N('FT')), v = a.getInheritableAttribute(N('V')), val = text(v instanceof L.PDFRef ? d.context.lookup(v) : v), box = type === N('Btn'); if (type === N('Sig') || !val.trim() || box && val === 'Off') continue;
+    const draw = [];
+    for (const { dict } of a.getWidgets()) {
+      const page = home.get(dict), F = dict.lookup(N('F'))?.asNumber?.() || 0; if (!page || F & 2 || F & 32) continue; // ocultos
+      const [x1, y1, x2, y2] = nums(dict.lookup(N('Rect'))), x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1); if (!(w > 0 && h > 0)) continue;
+      let ref = dict.lookup(N('AP'))?.get?.(N('N')), ap = d.context.lookup(ref); if (ap instanceof L.PDFDict) { const on = dict.lookup(N('AS')) || N('Off'); ref = ap.get(on); ap = d.context.lookup(ref); if (!ap && on === N('Off')) continue; }
+      if (ap?.dict && ref instanceof L.PDFRef) {
+        const bb = nums(ap.dict.lookup(N('BBox'))), m = nums(ap.dict.lookup(N('Matrix'))), M = m.length === 6 ? m : [1, 0, 0, 1, 0, 0], q = bb.length === 4 ? [[0, 1], [2, 1], [0, 3], [2, 3]].map(([i, j]) => apply(M, bb[i], bb[j])) : [[0, 0], [w, h]], X = q.map(p => p[0]), Y = q.map(p => p[1]), l = Math.min(...X), b = Math.min(...Y), W = Math.max(...X) - l, H = Math.max(...Y) - b; if (!(W > 0 && H > 0)) continue;
+        ap.dict.set(N('Type'), N('XObject')); ap.dict.set(N('Subtype'), N('Form')); draw.push(() => { const k = page.node.newXObject('Campo', ref); page.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(w / W, 0, 0, h / H, x - l * w / W, y - b * h / H), L.drawObject(k), L.popGraphicsState()); });
+      } else { // letras fuera de la fuente del campo: el lector tendría que dibujarlas
+        const flags = a.getInheritableAttribute(N('Ff'))?.asNumber?.() || 0; if (box || flags & 8192) throw Error('sin aspecto'); const many = !!(flags & 4096) && type === N('Tx'), it = { t: 'text', text: val, font: 'Helvetica', size: many ? 11 : Math.max(5, Math.min(h * .6, 12)), color: '#000000', m: [1, 0, 0, -1, x + 2, y + h - 2] }; if (many) it.max = w - 4;
+        const [, , tw, th] = bounds(it), k = Math.min(1, (w - 4) / tw, (h - 2) / th); it.m = [k, 0, 0, -k, x + 2, many ? y + h - 2 : y + (h + th * k) / 2]; draw.push(() => paintOn(d, page, [it], {}));
+      }
+    }
+    if (!draw.length) continue; for (const go of draw) await go(); form.removeField(f); n++;
+  } catch (e) { console.warn('Campo sin fijar', e); }
+  return n > 0;
+}
 function fillForm(d, vals) {
   if (!vals || !Object.keys(vals).length || !d.catalog.get(N('AcroForm'))) return;
   const L = PDFLib, form = d.getForm(); let font, need = false;
@@ -63,11 +88,13 @@ const Reedit = {
 };
 /* Un archivo que sale de OKPDF para otra persona va sin los datos para seguir editándolo, que pueden traer de versiones antiguas el texto original de una corrección */
 Reedit.seal = async bytes => {
-  const text = (t, b) => { for (let i = 0; i < b.length; i += 1 << 20) if (new TextDecoder('latin1').decode(b.subarray(i, i + (1 << 20) + 8)).includes(t)) return true; }; if (!text('/OKPDF', bytes) || text('/Encrypt', bytes)) return bytes; // uno con contraseña sale tal como se guardó
-  const L = PDFLib, d = await L.PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false }), pages = d.getPages();
+  const text = (t, b) => { for (let i = 0; i < b.length; i += 1 << 20) if (new TextDecoder('latin1').decode(b.subarray(i, i + (1 << 20) + 8)).includes(t)) return true; }; if (text('/Encrypt', bytes)) return bytes; // uno con contraseña sale tal como se guardó
+  const mine = text('/OKPDF', bytes), L = PDFLib; let d; try { d = await L.PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false }); if (!mine && (!d.catalog.get(N('AcroForm')) || signed(d) || !await pressForm(d))) return bytes; } catch (e) { if (mine) throw e; console.warn(e); return bytes; }
+  const pages = d.getPages(); if (mine) await pressForm(d);
   for (const page of pages) { const c = page.node.Contents(); for (const s of c instanceof L.PDFArray ? c.asArray().map(r => d.context.lookup(r)) : [c]) s?.dict?.delete(N('OKPDF')); const an = page.node.Annots(); if (an) for (let k = an.size() - 1; k >= 0; k--) if (an.lookup(k)?.get?.(N('OKPDF'))) an.remove(k); }
-  sweep(d, new Set(pages.map(p => p.ref))); return d.save({ rewrite: true, updateFieldAppearances: false, addDefaultPage: false });
+  await d.flush(); sweep(d, new Set(pages.map(p => p.ref))); return d.save({ rewrite: true, updateFieldAppearances: false, addDefaultPage: false });
 };
+const signed = d => d.getForm().getFields().some(f => f.acroField.getInheritableAttribute(N('FT')) === N('Sig') && f.acroField.getInheritableAttribute(N('V'))); // cambiarlo anularía la firma electrónica
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32766) s += btoa(String.fromCharCode(...u.subarray(i, i + 32766))); return s; };
 
 async function drawItemsOn(d, page, items, cache, fixed) {
@@ -118,7 +145,7 @@ async function paintOn(d, page, items, cache) {
    las demás páginas se copian con su formulario ya fijado. */
 async function buildPdf(pages, { extract = false, flatten = false, fixed = flatten, password, dpi } = {}) {
   Fix.left = 0; const L = PDFLib, count = {}; for (const p of pages) count[p.src] = (count[p.src] || 0) + 1;
-  const baseId = Object.keys(count).sort((a, b) => count[b] - count[a])[0], base = await libDoc(sources.get(baseId), flatten), orig = base.getPages(), used = new Set(), flat = {}, cache = {}, out = [];
+  const baseId = Object.keys(count).sort((a, b) => count[b] - count[a])[0], base = await libDoc(sources.get(baseId), flatten), orig = (fixed && !flatten && await pressForm(base), base.getPages()), used = new Set(), flat = {}, cache = {}, out = [];
   for (let p of pages) {
     let page;
     if (p.src === baseId && !used.has(p.i)) { used.add(p.i); page = orig[p.i]; }

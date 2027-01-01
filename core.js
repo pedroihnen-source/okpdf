@@ -25,7 +25,7 @@ let clean = '';                    // estado al último guardado
 const snap = () => JSON.stringify(doc);
 let current = snap();
 function commit() {                // registrar un cambio ya hecho en doc
-  Marks.renew(); const s = snap();
+  clearTimeout(Items.typed); Items.typed = 0; Marks.renew(); const s = snap();
   if (s === current) return;
   past.push(current); if (past.length > 200) past.shift();
   future = []; current = s; afterChange();

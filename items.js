@@ -239,7 +239,8 @@ const Items = {
     ta.onblur = e => { if (Touch.toProps || e.relatedTarget?.closest?.('#props')) { setTimeout(() => this.restyle?.()); return; } this.endEdit(); };
     w.el.append(ta); ta.focus({ preventScroll: true }); this.props();
   },
-  endEdit() { this.finish?.(); },
+  /* También lo escrito en un campo del formulario que sigue con el cursor: en iOS, tocar un botón no lo cierra */
+  endEdit() { this.finish?.(); if (this.typed) commit(); },
 
   /* Resaltar la selección de texto */
   markSelection() {

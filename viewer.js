@@ -164,7 +164,7 @@ class PageView {
     } else if (a.fieldType === 'Tx') {
       n = el(a.multiLine ? 'textarea' : 'input', { autocomplete: 'off', spellcheck: false }); if (a.maxLen > 0) n.maxLength = a.maxLen; if (a.password) n.type = 'password';
       n.dataset.init = Array.isArray(a.fieldValue) ? a.fieldValue.join('\n') : a.fieldValue || ''; n.style.textAlign = ['left', 'center', 'right'][a.textAlignment] || 'left';
-      n.oninput = () => this.setField(a.fieldName, { t: 't', v: n.value }, true); n.onchange = commit;
+      n.oninput = () => this.setField(a.fieldName, { t: 't', v: n.value.normalize('NFC') }, true); n.onchange = commit;
     } else if (a.fieldType === 'Ch' && a.options) {
       n = el('select', { multiple: !!a.multiSelect }); if (!a.combo && !a.multiSelect) n.size = 2;
       const opts = a.options.map(o => ({ v: o.exportValue, l: o.displayValue })); if (!a.multiSelect && !opts.some(o => o.v === '')) opts.unshift({ v: '', l: '' });
@@ -179,7 +179,7 @@ class PageView {
   setField(name, val, live) {
     (doc.forms[this.page.src] ??= {})[name] = val;
     for (const w of Viewer.views.values()) if (w.page.src === this.page.src) w.syncForms();
-    if (!live) commit();
+    if (!live) commit(); else { clearTimeout(Items.typed); Items.typed = setTimeout(commit, 800); } // queda como cambio aunque no se salga del campo
   }
   syncForms() {
     const vals = doc.forms[this.page.src] || {};
