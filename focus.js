@@ -17,7 +17,7 @@ const Focus = {
 /* El documento sigue abierto detrás del inicio, con sus cambios: «Seguir con…» vuelve donde estaba */
 const Home = {
   show() {
-    if (!doc.pages.length || !$('busy').hidden) return; Items.endEdit(); Notes.close(); Finder.close(); Focus.set(false); Items.setTool('select'); Items.dropSelection();
+    if (!doc.pages.length || !$('busy').hidden) return; Reading.now(); Items.endEdit(); Notes.close(); Finder.close(); Focus.set(false); Items.setTool('select'); Items.dropSelection();
     const v = $('viewer'), org = document.body.classList.contains('organizing'), at = [v.scrollTop, v.scrollLeft], b = $('sBack');
     document.body.classList.remove('reading', 'organizing'); document.body.classList.add('empty'); $('start').scrollTop = 0;
     b.textContent = 'Seguir con ' + docName; b.hidden = false; b.onclick = () => { document.body.classList.remove('empty'); setView(org ? 'org' : 'read'); if (!org) { [v.scrollTop, v.scrollLeft] = at; Viewer.track(true); } }; b.focus({ preventScroll: true });

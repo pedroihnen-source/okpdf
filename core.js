@@ -191,7 +191,7 @@ const Store = {
     try {
       for (const id of new Set(st.doc.pages.map(p => p.src))) {
         const s = await this.run('readonly', o => o.get('src:' + id));
-        (await addSource(s.name, s.bytes, id)).key = s.key;
+        const key = s.key || Reading.print(s.bytes); (await addSource(s.name, s.bytes, id)).key = key; // las copias de antes de 1.9.5 no traen huella
       }
       Object.assign(pictures, st.pictures); this.url = st.url || ''; await start(st.doc.pages, st.docName, st.doc.forms, { num: st.doc.num, mark: st.doc.mark }); const last = [...sources.values()].filter(s => s.key).map(s => [s, Reading.find(s)]).filter(x => x[1]).sort((a, b) => b[1][2] - a[1][2])[0]; if (last) Reading.back(...last);
     } catch (e) { console.warn(e); toast('No pude recuperar ese documento. Ábrelo de nuevo.'); this.clear(); $('sBack').hidden = true; }

@@ -14,8 +14,9 @@ const Reading = {
     try { localStorage.setItem(this.KEY, JSON.stringify(m)); } catch { /* este navegador no deja guardar */ }
   },
   at() { const v = $('viewer'), p = doc.pages[Viewer.cur], w = p && Viewer.views.get(p.id); if (!w || !v.clientHeight) return null; const r = w.el.getBoundingClientRect(); return { p, y: Math.max(0, Math.min(.98, (v.getBoundingClientRect().top + 12 - r.top) / r.height)) }; },
-  later() { clearTimeout(this.t); this.t = setTimeout(() => this.now(), 400); },
-  now() { clearTimeout(this.t); const a = this.at(), key = a && sources.get(a.p.src)?.key; if (key) this.put(key, a.p.i, a.y); },
+  /* Mientras se lee, cada 0,3 s y no al cerrar: iOS puede terminar la app sin avisar */
+  later() { this.t ||= setTimeout(() => this.now(), 300); },
+  now() { clearTimeout(this.t); this.t = 0; const a = this.at(), key = a && sources.get(a.p.src)?.key; if (key) this.put(key, a.p.i, a.y); },
   /* El archivo que se acaba de guardar también recuerda dónde iba */
   saved(bytes) { const a = this.at(); this.put(this.print(bytes), Viewer.cur, a?.y || 0); },
   find(src) { return src?.key ? this.all()[src.key] : null; },
