@@ -3,14 +3,16 @@ const Main = {
   append: false, picking: false,        // picking: el selector está abierto; recargar la página perdería lo elegido
   choose(append) {
     this.append = append; this.picking = true; const n = $('fileIn');
-    // iPhone y iPad: sin filtro, para que ningún PDF salga en gris, y de a uno, para que tocarlo baste para abrirlo. Al agregar páginas se pueden elegir varios.
-    if (Touch.ios) { n.removeAttribute('accept'); n.multiple = append; } this.mark(true); n.click();
+    // iPhone y iPad: de a uno, para que tocarlo baste para abrirlo. Sin imágenes en el filtro, iOS abre directo Archivos en vez de preguntar antes por Fototeca o Cámara;
+    // «octet-stream» equivale a cualquier archivo, para que ningún PDF salga en gris. Al agregar páginas se pueden elegir varios, también fotos.
+    if (Touch.ios) { append ? n.removeAttribute('accept') : n.accept = 'application/pdf,application/epub+zip,application/octet-stream'; n.multiple = append; } this.mark(true); n.click();
   },
   /* iOS puede no entregar el archivo de otra app (Google Drive) o cerrar OKPDF con el selector abierto: que nunca quede en silencio */
   drive: () => $('sDrive') ? 'Si es de Google Drive, usa el botón Google Drive.' : 'iOS no siempre entrega los archivos de Google Drive.',
   mark(on) { if (Touch.ios) try { on ? localStorage.setItem('okpdf-eligiendo', Date.now()) : localStorage.removeItem('okpdf-eligiendo'); } catch { /* sin memoria en este navegador */ } },
   lost() { let t = 0; try { t = +localStorage.getItem('okpdf-eligiendo'); } catch { /* igual */ } this.mark(false); if (t && Date.now() - t < 6e5) toast('El iPhone o iPad reinició OKPDF mientras elegías el archivo. Prueba otra vez. ' + this.drive(), 16000); },
   /* Un archivo que recién se descarga puede fallar en la primera lectura */
+  load: list => Promise.all(list.map(async x => { try { return new File([await Main.read(x)], x.name, { type: x.type }); } catch (err) { console.warn(err); return Object.assign(new File([], x.name), { unread: err }); } })),
   async read(f) {
     for (let k = 0, why; ; k++) { try { const b = await f.arrayBuffer(); if (b.byteLength || !Touch.ios || k > 2) return b; } catch (e) { why = e; if (!Touch.ios || k > 2) throw why; } await new Promise(r => setTimeout(r, 400 * 2 ** k)); }
   }
@@ -23,7 +25,7 @@ addEventListener('DOMContentLoaded', async () => {
   $('fileIn').onchange = async e => {
     // Se lee todo antes de vaciar el campo: en iOS el archivo elegido es una copia temporal
     const n = e.target, list = [...n.files]; Main.mark(false); if (!list.length) { Main.picking = false; return toast('No llegó ningún archivo. ' + Main.drive(), 16000); } busy(list.length > 1 ? 'Leyendo archivos' : 'Leyendo ' + (list[0]?.name || 'el archivo'));
-    const f = await Promise.all(list.map(async x => { try { return new File([await Main.read(x)], x.name, { type: x.type }); } catch (err) { console.warn(err); return Object.assign(new File([], x.name), { unread: err }); } }));
+    const f = await Main.load(list);
     n.value = ''; try { await ready; } finally { busy(); } try { await openFiles(f, { append: Main.append }); } finally { Main.picking = false; }
   };
   $('fileIn').addEventListener('cancel', () => { Main.picking = false; Main.mark(false); if (Touch.ios) toast('No llegó ningún archivo. ' + Main.drive(), 8000); }); if (Touch.ios) Main.lost();
@@ -36,7 +38,9 @@ addEventListener('DOMContentLoaded', async () => {
   addEventListener('dragenter', e => { if (hasFiles(e)) { depth++; document.body.classList.add('dragging'); } });
   addEventListener('dragleave', e => { if (hasFiles(e) && --depth <= 0) { depth = 0; document.body.classList.remove('dragging'); } });
   addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
-  addEventListener('drop', async e => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; document.body.classList.remove('dragging'); const f = [...e.dataTransfer.files]; await ready; Home.open() ? openFiles(f, { append: true }) : Home.leave(() => openFiles(f)); });
+  addEventListener('drop', async e => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; document.body.classList.remove('dragging'); const add = Home.open() && (!Touch.ios || document.body.classList.contains('organizing')), f = await Main.load([...e.dataTransfer.files]); await ready;
+    // En el iPad, un adjunto arrastrado desde Mail se abre; solo en Páginas se agrega al documento
+    add ? openFiles(f, { append: true }) : Home.leave(() => openFiles(f)); });
 
   addEventListener('keydown', e => {
     if (document.querySelector('dialog[open]') || !$('busy').hidden) return;
