@@ -2,7 +2,7 @@
    no necesita ventanas emergentes ni cookies de terceros. El permiso «drive.file» solo da acceso a los archivos que la persona elige.
    ID es el identificador público del cliente web de Google; no es una clave secreta. Vacío: el botón no aparece. */
 const Drive = {
-  ID: '', API: 'https://www.googleapis.com/drive/v3/files/', ASK: 'okpdf-drive-ida', LAST: 'okpdf-drive', KEY: 'okpdf-drive-permiso', back: null,
+  ID: '', API: 'https://www.googleapis.com/drive/v3/files/', ASK: 'okpdf-drive-ida', KEY: 'okpdf-drive-permiso', back: null,
   get(s, k) { try { return JSON.parse(s.getItem(k)); } catch { return null; } },
   put(s, k, v) { try { v ? s.setItem(k, JSON.stringify(v)) : s.removeItem(k); } catch { /* sin memoria en este navegador */ } },
   /* La respuesta de Google viene en la dirección: se lee y se borra de inmediato */
@@ -37,14 +37,13 @@ const Drive = {
       console.warn('Drive', e); if (e.status === 401) this.put(sessionStorage, this.KEY);
       return toast(e.status === 401 ? 'El permiso de Google venció. Prueba otra vez.' : e.status === 403 || e.status === 404 ? 'Google Drive no dejó leer ese archivo. Elígelo de nuevo con Abrir desde Google Drive. Detalle: ' + e.status : 'No pude traer el PDF de Google Drive. Revisa la conexión y prueba otra vez.', 10000);
     } finally { busy(); }
-    await Main.ready; const drive = { id, name: f.name }; if (await openFiles([f], { drive })) this.put(localStorage, this.LAST, drive);
+    await Main.ready; await openFiles([f], { drive: { id, name: f.name } });
   },
   async init() {
     if (!this.ID) return; const b = el('button', { id: 'sDrive', className: 'big', type: 'button', textContent: 'Abrir desde Google Drive' }); $('sOpen').after(b); b.onclick = () => Home.leave(() => this.go());
-    const back = !!this.back; await this.finish(); if (back && (doc.pages.length || Book.on)) return;
-    // «Seguir con…»: del último PDF de Drive solo se recuerda cuál era; se vuelve a pedir a Google
-    const last = this.get(localStorage, this.LAST), st = await Store.peek(); if (!last?.id || st?.doc?.pages?.length || st?.book || doc.pages.length || Book.on) return;
-    const s = $('sBack'); s.textContent = `Seguir con ${last.name.replace(/\.(pdf|epub)$/i, '')} (Google Drive)`; s.hidden = false; s.onclick = () => { const k = this.get(sessionStorage, this.KEY); k && k.until > Date.now() ? this.open(last.id, k.token) : this.go(last); };
-  }
+    await this.finish();
+  },
+  /* Desde Lecturas recientes: el permiso sobre ese archivo ya existe, se vuelve a pedir el PDF a Google */
+  again(file) { const k = this.get(sessionStorage, this.KEY); k && k.until > Date.now() ? this.open(file.id, k.token) : this.go(file); }
 };
-Drive.take(); addEventListener('DOMContentLoaded', () => Drive.init());
+window.Drive = Drive; Drive.take(); addEventListener('DOMContentLoaded', () => Drive.init());

@@ -114,9 +114,9 @@ async function imageToPdf(bytes) {
   out.addPage([W, H]).drawImage(png ? await out.embedPng(data) : await out.embedJpg(data), { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
   return out.save();
 }
-async function openFiles(files, { append = false, at = doc.pages.length, url = '', drive = null } = {}) {
+async function openFiles(files, { append = false, at = doc.pages.length, url = '', drive = null, key: known = '', shelf = true } = {}) {
   files = [...files]; if (!files.length) return;
-  const fresh = [], failed = []; let why;
+  const fresh = [], failed = []; let why, book = null;
   for (const f of files) {
     busy('Abriendo ' + f.name); await tick();
     try {
@@ -125,7 +125,7 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
       const isImg = (bytes[0] === 0x89 && bytes[1] === 0x50) || (bytes[0] === 0xff && bytes[1] === 0xd8) || /^ftyp(hei|mif)/.test(String.fromCharCode(...bytes.subarray(4, 11)));
       if (!isImg && !new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF')) throw Object.assign(Error('otro formato'), { other: true });
       if (isImg) bytes = await imageToPdf(bytes);
-      const key = Reading.print(bytes), src = await addSource(f.name, bytes); src.key = key; await Reedit.unpack(src); fresh.push(src);
+      const key = known || Reading.print(bytes), src = await addSource(f.name, bytes); src.key = key; book = isImg || src.password ? null : { key, name: f.name, bytes, pages: src.meta.length, drive }; await Reedit.unpack(src); fresh.push(src);
     } catch (e) { if (!e.cancelled) { console.warn(e); failed.push(f.name); why ??= f.unread || e.empty ? 'unread' : e; } }
   }
   busy();
@@ -141,11 +141,12 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
     const keep = new Set(fresh.map(s => s.id));
     for (const [id, s] of sources) if (!keep.has(id)) { s.pdf.loadingTask.destroy(); sources.delete(id); }
     await start(pages, fresh[0].name.replace(/\.[a-z]+$/i, '') + (fresh.length > 1 ? ' unido' : ''), {}, fresh.length === 1 ? fresh[0].marks : {}); if (was) Reading.back(fresh[0], was); Ocr.check();
+    if (shelf && !url && book && fresh.length === 1) Shelf.add(book);
   }
   Store.saveState(); return true;
 }
 async function start(pages, name, forms = {}, marks = {}) {
-  Book.close(); Focus.set(false); doc = { pages, forms, ...marks }; past = []; future = []; current = snap(); clean = current;
+  Book.close(); Focus.set(false); Home.pending = ''; doc = { pages, forms, ...marks }; past = []; future = []; current = snap(); clean = current;
   docName = name; $('fname').value = name;
   document.body.classList.remove('empty'); setView('read'); $('toast').classList.remove('on');
   Items.dropSelection(); Items.setTool('select'); Viewer.reset(); Organizer.reset(); afterChange();
@@ -181,7 +182,7 @@ const Store = {
       if (!mine) { o.clear(); this.written.clear(); }
       for (const id of this.written) if (!sources.has(id)) { o.delete('src:' + id); this.written.delete(id); }
       for (const s of live) if (!this.written.has(s.id)) { o.put({ id: s.id, name: s.name, bytes: s.bytes, key: s.key }, 'src:' + s.id); this.written.add(s.id); }
-      o.put({ sid: this.sid, url: this.url, drive: this.drive, doc, pictures, docName, at: Date.now() }, 'state');
+      o.put({ sid: this.sid, url: this.url, drive: this.drive, shelf: true, dirty: current !== clean, doc, pictures, docName, at: Date.now() }, 'state');
     };
     t.onabort = t.onerror = () => this.written.clear();
   },
@@ -195,7 +196,7 @@ const Store = {
         const s = await this.run('readonly', o => o.get('src:' + id));
         const key = s.key || Reading.print(s.bytes); (await addSource(s.name, s.bytes, id)).key = key; // las copias de antes de 1.9.5 no traen huella
       }
-      Object.assign(pictures, st.pictures); this.url = st.url || ''; this.drive = st.drive || null; await start(st.doc.pages, st.docName, st.doc.forms, { num: st.doc.num, mark: st.doc.mark }); if (this.drive) clean = ''; // solo se copió porque tenía cambios sin guardar
+      Object.assign(pictures, st.pictures); this.url = st.url || ''; this.drive = st.drive || null; await start(st.doc.pages, st.docName, st.doc.forms, { num: st.doc.num, mark: st.doc.mark }); if (st.dirty ?? this.drive) clean = ''; // tenía cambios sin guardar
       const last = [...sources.values()].filter(s => s.key).map(s => [s, Reading.find(s)]).filter(x => x[1]).sort((a, b) => b[1][2] - a[1][2])[0]; if (last) Reading.back(...last);
     } catch (e) { console.warn(e); toast('No pude recuperar ese documento. Ábrelo de nuevo.'); this.clear(); $('sBack').hidden = true; }
     busy();

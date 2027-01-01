@@ -27,7 +27,7 @@ addEventListener('DOMContentLoaded', async () => {
     n.value = ''; try { await ready; } finally { busy(); } try { await openFiles(f, { append: Main.append }); } finally { Main.picking = false; }
   };
   $('fileIn').addEventListener('cancel', () => { Main.picking = false; Main.mark(false); if (Touch.ios) toast('No llegó ningún archivo. ' + Main.drive(), 8000); }); if (Touch.ios) Main.lost();
-  $('sDemo').onclick = () => Home.leave(async () => { await ready; openFiles([new File([await samplePdf()], 'Ejemplo OKPDF.pdf')]); });
+  $('sDemo').onclick = () => Home.leave(async () => { await ready; openFiles([new File([await samplePdf()], 'Ejemplo OKPDF.pdf')], { shelf: false }); });
   $('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bSave').onclick = () => save(); $('bWord').onclick = saveWord;
   $('bRead').onclick = () => setView('read'); $('bOrg').onclick = () => setView('org');
   $('fname').onchange = e => { docName = e.target.value.trim().replace(/\.pdf$/i, '') || docName; e.target.value = docName; Store.saveState(); };
@@ -72,7 +72,8 @@ addEventListener('DOMContentLoaded', async () => {
 
   window.claude?.hot?.snapshot?.(() => ({ open: doc.pages.length > 0 || Book.on }));
   const st = await Store.peek();
-  if (st?.doc?.pages?.length) { const b = $('sBack'); b.textContent = 'Seguir con ' + st.docName; b.hidden = false; b.onclick = async () => { await ready; Store.restore(); }; }
-  else if (st?.book) { const b = $('sBack'); b.textContent = 'Seguir con ' + st.book; b.hidden = false; b.onclick = async () => { await ready; Book.restore(); }; }
+  if (st?.doc?.pages?.length) { const b = $('sBack'); b.textContent = 'Seguir con ' + st.docName; b.onclick = async () => { await ready; Store.restore(); }; }
+  else if (st?.book) { const b = $('sBack'); b.textContent = 'Seguir con ' + st.book; b.onclick = async () => { await ready; Book.restore(); }; }
+  if (st?.dirty) Home.pending = st.docName; await Shelf.init(st); if ((st?.doc?.pages?.length || st?.book) && !Shelf.now()?.live) $('sBack').hidden = Shelf.has(Shelf.session); // en la lista ya está
   window.claude?.hot?.ready?.(d => { if (d?.open && st) ready.then(() => st.book ? Book.restore() : Store.restore()); });
 });

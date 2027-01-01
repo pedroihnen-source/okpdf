@@ -48,12 +48,13 @@ const Home = {
     if (!doc.pages.length || !$('busy').hidden) return; Reading.now(); Items.endEdit(); Notes.close(); Finder.close(); Focus.set(false); Items.setTool('select'); Items.dropSelection();
     const v = $('viewer'), org = document.body.classList.contains('organizing'), at = [v.scrollTop, v.scrollLeft], b = $('sBack');
     document.body.classList.remove('reading', 'organizing'); document.body.classList.add('empty'); $('start').scrollTop = 0;
-    b.textContent = 'Seguir con ' + docName; b.hidden = false; b.onclick = () => { document.body.classList.remove('empty'); setView(org ? 'org' : 'read'); if (!org) { [v.scrollTop, v.scrollLeft] = at; Viewer.track(true); } }; b.focus({ preventScroll: true });
+    b.textContent = 'Seguir con ' + docName; b.hidden = false; b.onclick = () => { document.body.classList.remove('empty'); setView(org ? 'org' : 'read'); if (!org) { [v.scrollTop, v.scrollLeft] = at; Viewer.track(true); } }; Shelf.draw(); if (!b.hidden) b.focus({ preventScroll: true });
   },
   open: () => doc.pages.length > 0 && !document.body.classList.contains('empty'),
+  pending: '',                        // documento de la última vez, todavía sin abrir, con cambios sin guardar
   /* Abrir otro documento cierra el actual: si tiene cambios sin guardar, se pregunta antes */
   leave(go) {
-    if (!doc.pages.length || (Items.endEdit(), current === clean)) return go();
-    $('loseT').textContent = '«' + docName + '» tiene cambios que no has guardado. Si abres otro documento, se pierden.'; $('loseOk').onclick = () => { $('dLose').close(); go(); }; $('dLose').showModal();
+    const name = doc.pages.length ? (Items.endEdit(), current !== clean && docName) : this.pending; if (!name) return go();
+    $('loseT').textContent = '«' + name + '» tiene cambios que no has guardado. Si abres otro documento, se pierden.'; $('loseOk').onclick = () => { $('dLose').close(); go(); }; $('dLose').showModal();
   }
 };

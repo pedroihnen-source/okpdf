@@ -178,13 +178,13 @@ const Book = {
     const book = await Epub.open(bytes), was = Reading.all()[key], i = was && book.spine[was[0]] ? was[0] : Math.max(0, book.spine.findIndex(s => !s.skip)), look = this.look(book); this.keep();
     await this.draw(book, look, i, was ? { at: was[1] } : { page: 0 }, true); // si el primer capítulo no se puede armar, lo que estaba abierto sigue ahí
     Reading.now(); Focus.set(false); for (const s of sources.values()) s.pdf.loadingTask.destroy(); sources.clear(); doc = { pages: [], forms: {} }; past = []; future = []; current = clean = snap(); clearTimeout(Store.t); Viewer.sync(); Organizer.sync();
-    this.name = book.title || name.replace(/\.epub$/i, ''); this.key = key; $('kTitle').textContent = this.name; this.trail = []; $('kBack').hidden = true; this.toc(); this.enter(); this.keep();
+    this.name = book.title || name.replace(/\.epub$/i, ''); this.key = key; $('kTitle').textContent = this.name; this.trail = []; Home.pending = ''; $('kBack').hidden = true; this.toc(); this.enter(); this.keep();
     window.Shelf?.add({ key, name, title: this.name, kind: 'epub', bytes, drive }); if (copy) this.copy(name, bytes).catch(e => console.warn('Sin copia local', e)); if (was && (was[0] !== 0 || was[1])) toast('Sigues donde quedaste.'); else this.hint(); return true;
   },
   enter() { document.body.classList.remove('empty', 'reading', 'organizing'); document.body.classList.add('booking'); $('toast').classList.remove('on'); this.on = true; this.lay(); $('kView').focus({ preventScroll: true }); },
   home() {
     if (!this.on || this.busy()) return; this.keep(); this.menu(false); this.index(false); this.on = false; document.body.classList.remove('booking'); document.body.classList.add('empty'); $('start').scrollTop = 0;
-    const b = $('sBack'); b.textContent = 'Seguir con ' + this.name; b.hidden = false; b.onclick = () => this.enter(); b.focus({ preventScroll: true });
+    const b = $('sBack'); b.textContent = 'Seguir con ' + this.name; b.hidden = false; b.onclick = () => this.enter(); Shelf.draw(); if (!b.hidden) b.focus({ preventScroll: true });
   },
   /* Se abrió un PDF */
   close() {

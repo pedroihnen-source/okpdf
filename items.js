@@ -245,7 +245,7 @@ const Items = {
   markSelection() {
     const s = getSelection(); if (s.isCollapsed || !s.rangeCount) return; const range = s.getRangeAt(0), touched = [];
     for (const w of Viewer.views.values()) { if (!w.texts || !range.intersectsNode(w.el)) continue; const h = this.rectsIn(w, range); if (!h) continue; this.add(w, { t: 'hl', ...h, color: this.style.mark }); touched.push(w.page.id); }
-    s.removeAllRanges(); if (touched.length) { touched.forEach(id => Viewer.refresh(id)); commit(); }
+    const said = String(s); s.removeAllRanges(); if (touched.length) { Dict.offer(said, true); touched.forEach(id => Viewer.refresh(id)); commit(); }
   },
   /* Franjas, una por línea, que cubren el texto de un rango dentro de una página */
   rectsIn(w, range) {
