@@ -28,11 +28,16 @@ const Viewer = {
     const v = $('viewer'), w = this.views.get(doc.pages[this.cur]?.id); if (!w) return;
     const r = w.el.getBoundingClientRect(), b = v.getBoundingClientRect(); v.scrollLeft += r.left - b.left + (r.width - b.width < r.width * .2 ? (r.width - b.width) / 2 : -8);
   },
-  fitWidth() {
+  /* Dos toques: al 100%, con el punto tocado quieto. Si ya está al 100%, en un teléfono vuelve al ancho de la pantalla; en iPad no se mueve, porque a Pedro le molestaba */
+  twice(at) {
+    const v = $('viewer'), wide = () => { const w = this.views.get(doc.pages[this.cur]?.id)?.el.offsetWidth || 0; return w - v.clientWidth >= w * .2; };
+    if (!this.isReal()) { this.zoom(96 / 72, at); if (!wide()) this.place(); } else if (Math.min(innerWidth, innerHeight) <= 480 && wide()) { this.fit = true; this.fitWidth(at); } this.track(true);
+  },
+  fitWidth(at) {
     const room = $('viewer').clientWidth - (innerWidth <= 720 ? 16 : 36); if (room < 50 || !doc.pages.length) return;
     // Ancho más común: una sola hoja apaisada no achica todo el documento
     const n = {}; for (const p of doc.pages) { const w = Math.round(pageSize(p)[0]); n[w] = (n[w] || 0) + 1; }
-    this.setScale(Math.min(room / Object.keys(n).reduce((a, b) => n[b] > n[a] ? b : a), 1.6)); const v = $('viewer'); v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2;
+    this.setScale(Math.min(room / Object.keys(n).reduce((a, b) => n[b] > n[a] ? b : a), 1.6), at); const v = $('viewer'); v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2;
   },
   zoom(s, at) { this.fit = false; this.setScale(Math.min(6, Math.max(.2, s)), at); },
   setScale(s, at) {

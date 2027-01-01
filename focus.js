@@ -5,19 +5,25 @@ const Focus = {
     $('bLect').onclick = $('bLect2').onclick = $('mLect').onclick = () => this.set(true); $('fExit').onclick = () => this.set(false);
     $('fHome').onclick = $('bHome').onclick = () => Home.show(); if (Touch.on) this.taps();
   },
-  /* Solo en este modo: tocar avanza una página y tocar el tercio izquierdo retrocede. Deslizar, dejar el dedo puesto, elegir texto, enlaces y campos siguen igual */
+  /* En Leer, tocar avanza una página y tocar el tercio izquierdo retrocede; fuera de Leer un toque no mueve nada. Dos toques dejan la hoja al 100% (Viewer.twice)
+     en los dos modos, por eso el avance espera un instante. Deslizar, dejar el dedo puesto, elegir texto, enlaces, campos y herramientas siguen igual */
   taps() {
-    const v = $('viewer'), marked = () => !getSelection().isCollapsed, now = () => performance.now(); let t0 = null, rolled = -1e4, turned = -1e4;
-    v.addEventListener('scroll', () => { if (now() - turned > 80) rolled = now(); }, { passive: true });
+    const v = $('viewer'), GAP = 280, marked = () => !getSelection().isCollapsed, now = () => performance.now(); let t0 = null, first = null, rolled = -1e4, acted = -1e4;
+    const go = () => { const a = first; first = null; if (!a) return; clearTimeout(a.t); if (this.on) { acted = now(); this.turn(a.d); } };
+    v.addEventListener('scroll', () => { if (now() - acted > 80) rolled = now(); }, { passive: true });
     v.addEventListener('touchstart', e => {
-      const t = e.touches[0]; t0 = null; if (!this.on || e.touches.length !== 1 || now() - rolled < 120 || marked() || e.target.closest('a,button,input,textarea,select,.edit')) return; // si venía deslizándose, el toque solo la detiene
-      const a = document.activeElement; if (/^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName)) return a.blur(); t0 = [t.clientX, t.clientY, now(), t.identifier];
+      const t = e.touches[0], a = first; t0 = null; if (a) clearTimeout(a.t); if (e.touches.length !== 1) { first = null; return; }
+      const near = a && now() - a.at < GAP && Math.hypot(t.clientX - a.x, t.clientY - a.y) < 40; if (a && !near) go();
+      if (!(this.on || Items.tool === 'select') || now() - rolled < 120 && !near || marked() || e.target.closest('a,button,input,textarea,select,.edit,.it,.hd') && !(this.on && e.target.closest('.it'))) { first = null; return; } // si venía deslizándose, el toque solo la detiene
+      const f = document.activeElement; if (/^(INPUT|TEXTAREA|SELECT)$/.test(f?.tagName)) { first = null; return f.blur(); } t0 = { x: t.clientX, y: t.clientY, at: now(), near };
     }, { passive: true });
-    v.addEventListener('touchmove', e => { const t = e.touches[0]; if (t0 && (e.touches.length !== 1 || Math.hypot(t.clientX - t0[0], t.clientY - t0[1]) > 10)) t0 = null; }, { passive: true });
-    v.addEventListener('touchcancel', () => { t0 = null; });
+    v.addEventListener('touchmove', e => { const t = e.touches[0]; if (t0 && (e.touches.length !== 1 || Math.hypot(t.clientX - t0.x, t.clientY - t0.y) > 10)) t0 = first = null; }, { passive: true });
+    v.addEventListener('touchcancel', () => { t0 = first = null; });
     v.addEventListener('touchend', e => {
-      const a = t0; t0 = null; if (!a || !this.on || e.touches.length || now() - a[2] > 350 || marked()) return; if (e.cancelable) e.preventDefault(); // dos toques seguidos son dos páginas, no elegir una palabra
-      const r = v.getBoundingClientRect(); turned = now(); this.turn(a[0] - r.left < r.width / 3 ? -1 : 1);
+      const a = t0; t0 = null; if (!a || e.touches.length || now() - a.at > 350 || marked() && !a.near) { first = null; return; }
+      if ((this.on || a.near) && e.cancelable) e.preventDefault(); // que Safari no elija la palabra tocada
+      if (a.near) { first = null; acted = now(); getSelection().removeAllRanges(); return Viewer.twice({ clientX: a.x, clientY: a.y }); }
+      const r = v.getBoundingClientRect(); first = { x: a.x, y: a.y, at: now(), d: a.x - r.left < r.width / 3 ? -1 : 1 }; first.t = setTimeout(go, GAP);
     }, { passive: false });
   },
   turn(d) {
