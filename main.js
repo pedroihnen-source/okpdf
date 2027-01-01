@@ -27,7 +27,6 @@ addEventListener('DOMContentLoaded', async () => {
     n.value = ''; try { await ready; } finally { busy(); } try { await openFiles(f, { append: Main.append }); } finally { Main.picking = false; }
   };
   $('fileIn').addEventListener('cancel', () => { Main.picking = false; Main.mark(false); if (Touch.ios) toast('No llegó ningún archivo. ' + Main.drive(), 8000); }); if (Touch.ios) Main.lost();
-  $('sDemo').onclick = () => Home.leave(async () => { await ready; openFiles([new File([await samplePdf()], 'Ejemplo OKPDF.pdf')], { shelf: false }); });
   $('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bSave').onclick = () => save(); $('bWord').onclick = saveWord;
   $('bRead').onclick = () => setView('read'); $('bOrg').onclick = () => setView('org');
   $('fname').onchange = e => { docName = e.target.value.trim().replace(/\.pdf$/i, '') || docName; e.target.value = docName; Store.saveState(); };

@@ -80,39 +80,33 @@
 
   <section id="start">
     <div class="sheet" id="drop">
+     <div class="mast"><img class="logo" src="icon.svg" alt="" width="40" height="40"><span>OKPDF</span></div>
      <div class="say">
-      <img class="logo" src="icon.svg" alt="" width="72" height="72">
-      <h1>Abre un PDF y déjalo listo</h1>
-      <p>Lee, resalta, escribe, firma, llena formularios y ordena páginas. También abre libros ePub. Arrastra tus archivos hasta aquí o elígelos.</p>
+      <h1>Lee, firma y ordena tus PDF</h1>
+      <p>Resalta, escribe, llena formularios y une documentos. También abre libros ePub. Arrastra tus archivos hasta aquí o elígelos.</p>
       <div class="row">
         <button id="sOpen" class="big main">Elegir archivos</button>
-        <button id="sDemo" class="big">Probar con un ejemplo</button>
         <button id="sInstall" class="big" hidden>Instalar en este computador</button>
       </div>
       <button id="sBack" class="link" hidden></button>
-      <section id="shelf" aria-labelledby="shelfH" hidden><h2 id="shelfH">Lecturas recientes</h2><ul id="shelfL"></ul></section>
       <p class="fine">Si eliges varios, se unen en ese orden. Los archivos se procesan en tu navegador: no se suben a ningún servidor.</p>
      </div>
-     <svg class="hero" viewBox="0 0 560 580" aria-hidden="true">
+     <section id="shelf" aria-labelledby="shelfH" hidden><h2 id="shelfH">Lecturas recientes</h2><ul id="shelfL"></ul></section>
+     <svg class="hero" viewBox="0 0 440 460" aria-hidden="true">
        <defs>
-         <linearGradient id="hO" gradientUnits="userSpaceOnUse" x1="150" y1="440" x2="410" y2="150"><stop stop-color="#0cf2ff"/><stop offset=".5" stop-color="#03a6fc"/><stop offset="1" stop-color="#0066ff"/></linearGradient>
-         <linearGradient id="hP" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d9dde8"/></linearGradient>
-         <clipPath id="hC"><rect x="150" y="66" width="260" height="440" rx="14"/></clipPath>
-         <clipPath id="hR"><path clip-rule="evenodd" d="M280 65a225 225 0 1 0 0 450 225 225 0 1 0 0-450ZM280 147a143 143 0 1 1 0 286 143 143 0 1 1 0-286Z"/></clipPath>
+         <linearGradient id="hO" gradientUnits="userSpaceOnUse" x1="60" y1="390" x2="380" y2="90"><stop stop-color="#03a6fc"/><stop offset="1" stop-color="#0a62ff"/></linearGradient>
+         <linearGradient id="hP" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f7f8fa"/><stop offset="1" stop-color="#d3d7e0"/></linearGradient>
        </defs>
-       <circle cx="280" cy="290" r="184" fill="none" stroke="url(#hO)" stroke-width="82"/>
-       <g clip-path="url(#hR)"><rect x="158" y="72" width="264" height="440" rx="18" transform="rotate(9 280 290)" fill="#001a5c" opacity=".42"/></g>
-       <g transform="rotate(9 280 290)">
-         <rect x="150" y="66" width="260" height="440" rx="14" fill="url(#hP)"/>
-         <rect x="180" y="100" width="132" height="20" rx="6" fill="#101116"/>
-         <g fill="#b9bdca"><rect x="180" y="140" width="200" height="9" rx="4.500"/><rect x="180" y="160" width="186" height="9" rx="4.500"/><rect x="180" y="216" width="196" height="9" rx="4.500"/><rect x="180" y="236" width="118" height="9" rx="4.500"/></g>
-         <rect x="172" y="180" width="178" height="25" rx="6" fill="#ffe14d"/><rect x="180" y="188" width="162" height="9" rx="4.500" fill="#6b5a00"/>
-         <rect x="180" y="268" width="26" height="26" rx="8" fill="#0a62ff"/><path d="m187 281 5 5 9-10" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/><rect x="218" y="277" width="112" height="9" rx="4.500" fill="#b9bdca"/>
-         <path d="M192 356c22-30 40-52 34-22-5 24-18 34-8 30 16-8 22-34 32-32 8 2-8 30 4 28 14-2 18-26 28-22 8 4-6 22 6 22 16 0 30-16 58-20" fill="none" stroke="#0a3fd0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-         <rect x="180" y="378" width="200" height="2.500" fill="#8b8c96"/>
-         <g clip-path="url(#hC)"><path d="M96 290a184 184 0 0 0 368 0" transform="rotate(-9 280 290) translate(0 -14)" fill="none" stroke="#0a1230" stroke-width="86" opacity=".3"/></g>
+       <circle cx="220" cy="230" r="196" fill="none" stroke="url(#hO)" stroke-width="9"/>
+       <rect x="112" y="92" width="216" height="344" rx="10" fill="url(#hP)"/>
+       <g transform="translate(0 32)">
+       <rect x="140" y="96" width="92" height="12" rx="3" fill="#14161d"/>
+       <g fill="#b4b9c6"><rect x="140" y="130" width="160" height="5" rx="2.500"/><rect x="140" y="147" width="148" height="5" rx="2.500"/><rect x="140" y="185" width="160" height="5" rx="2.500"/><rect x="140" y="202" width="154" height="5" rx="2.500"/><rect x="140" y="219" width="96" height="5" rx="2.500"/></g>
+       <rect x="135" y="160" width="130" height="15" rx="3" fill="#0a62ff" opacity=".2"/><rect x="140" y="165" width="120" height="5" rx="2.500" fill="#0a62ff"/>
+       <path d="M150 300c16-22 29-29 25-16-4 17-13 25-6 22 12-6 16-25 23-23 6 1-6 22 3 20 10-1 13-19 20-16 6 3-4 16 4 16 12 0 22-12 42-15" fill="none" stroke="#14161d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+       <rect x="140" y="318" width="160" height="1.500" fill="#8f95a5"/>
        </g>
-       <path d="M96 290a184 184 0 0 0 368 0" fill="none" stroke="url(#hO)" stroke-width="82"/>
+       <path d="M24 230a196 196 0 0 0 392 0" fill="none" stroke="url(#hO)" stroke-width="9"/>
      </svg>
     </div>
   </section>
