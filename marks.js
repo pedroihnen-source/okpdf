@@ -106,6 +106,12 @@ const Menu = {
 const Share = {
   native: null, // la app de Mac pone aquí su propia forma de compartir
   name: () => docName.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf',
+  type: n => /\.epub$/i.test(n) ? 'application/epub+zip' : 'application/pdf',
+  /* Un archivo tal como está: un ePub, o un libro de Lecturas recientes */
+  async file(name, bytes) {
+    name = name.replace(/[\\/:*?"<>|]+/g, '-'); if (this.native && await this.native('any', name, bytes) !== false) return; const f = new File([bytes], name, { type: this.type(name) });
+    try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; console.warn(e); } if (await deliver(name, bytes)) toast('Archivo descargado. Adjúntalo en tu correo o en WhatsApp.', 7000);
+  },
   async send(to) {
     if (!doc.pages.length || !$('busy').hidden) return; Notes.close(); const state = (Items.endEdit(), current), pw = oldPassword(), bytes = await guarded('Preparando el PDF para compartir', () => buildPdf(doc.pages, { fixed: true, password: pw })); if (!bytes) return;
     if (this.native && await this.native(to, this.name(), bytes) !== false) return;

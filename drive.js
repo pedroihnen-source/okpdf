@@ -25,7 +25,7 @@ const Drive = {
       const token = q.get('access_token'), ids = (q.get('picked_file_ids') || '').split(',').filter(Boolean), id = ids[0] || ask?.file?.id; if (!id && !ask?.sync) return toast(ask ? 'No elegiste ningún PDF.' : 'Google no volvió a esta ventana. Ábrela otra vez desde tu pantalla de inicio y repite.', 9000);
       // iOS puede volver en una ventana aparte, que no conoce el pedido: se confirma antes de abrir
       if (!ask && !await this.confirm()) return; this.put(localStorage, this.KEY, { token, until: Date.now() + (+q.get('expires_in') || 3000) * 1000 - 60000 });
-      Sync.who(token); if (ask?.sync) { const ok = await Sync.run(); return toast(ok ? 'Lecturas sincronizadas.' : Sync.bad || 'No se pudo sincronizar.', 6000); } if (Sync.st.on) await Promise.race([Sync.run(), new Promise(r => setTimeout(r, 5000))]); ids.length > 1 ? await this.several(ids, token) : await this.open(id, token, true);
+      Sync.who(token); if (ask?.sync) { const ok = await Sync.run(); return toast(ok ? 'Lecturas sincronizadas.' : Sync.bad || 'No se pudo sincronizar.', 6000); } if (Sync.st.on) await Promise.race([Sync.run(), new Promise(r => setTimeout(r, 5000))]); ids.length > 1 ? await this.several(ids, token) : await this.open(id, token, true, ask?.file?.send);
     } finally { Main.picking = false; }
   },
   confirm() {
@@ -37,22 +37,23 @@ const Drive = {
     await Shelf.load(); for (const [id, m] of got.filter(Boolean).reverse()) { n++; if (!Shelf.items.some(x => x.id === 'drive:' + id)) await Shelf.add({ key: 'drive:' + id, name: m.name, kind: /epub/.test(m.mimeType) ? 'epub' : 'pdf', drive: { id, name: m.name } }); } busy(); Shelf.draw();
     toast(n ? `${n === 1 ? 'Quedó 1 lectura' : `Quedaron ${n} lecturas`} en tu lista. Toca la que quieras abrir.` + (n < ids.length ? ` Faltaron ${ids.length - n}.` : '') : 'No pude leer esos archivos de Google Drive. Prueba otra vez.', 7000);
   },
-  async open(id, token, fresh) {
+  /* «send»: se baja solo para el envío, sin abrirlo ni dejar copia */
+  async open(id, token, fresh, send) {
     const call = async tail => { const r = await fetch(this.API + encodeURIComponent(id) + tail, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' }); if (!r.ok) throw Object.assign(Error('Google ' + r.status), { status: r.status }); return r; }; let f;
     try {
-      busy('Abriendo desde Google Drive'); const m = await (await call('?fields=name,size&supportsAllDrives=true')).json(), r = await call('?alt=media&supportsAllDrives=true'), parts = []; let n = 0, shown = 0;
-      for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; if (+m.size && n - shown > m.size / 50) { shown = n; busy('Abriendo ' + m.name, n, +m.size); } } f = new File(parts, m.name);
+      busy(send ? 'Trayendo el archivo de Google Drive' : 'Abriendo desde Google Drive'); const m = await (await call('?fields=name,size&supportsAllDrives=true')).json(), r = await call('?alt=media&supportsAllDrives=true'), parts = []; let n = 0, shown = 0;
+      for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; if (+m.size && n - shown > m.size / 50) { shown = n; busy((send ? 'Preparando ' : 'Abriendo ') + m.name, n, +m.size); } } f = new File(parts, m.name);
     } catch (e) {
-      console.warn('Drive', e); if (e.status === 401) { this.put(localStorage, this.KEY); if (!fresh) return this.go({ id }); }
+      console.warn('Drive', e); if (e.status === 401) { this.put(localStorage, this.KEY); if (!fresh) return this.go({ id, send }); }
       return toast(e.status === 401 ? 'El permiso de Google venció. Prueba otra vez.' : e.status === 403 || e.status === 404 ? 'Google Drive no dejó leer ese archivo. Elígelo de nuevo con el botón Google Drive. Detalle: ' + e.status : 'No pude traer el PDF de Google Drive. Revisa la conexión y prueba otra vez.', 10000);
     } finally { busy(); }
-    await Main.ready; await openFiles([f], { drive: { id, name: f.name } });
+    if (send) return Share.file(f.name, new Uint8Array(await f.arrayBuffer())); await Main.ready; await openFiles([f], { drive: { id, name: f.name } });
   },
   async init() {
     if (!this.ID) return; const b = el('button', { id: 'sDrive', className: 'big', type: 'button', textContent: 'Google Drive' }); b.setAttribute('aria-label', 'Abrir desde Google Drive'); $('sOpen').after(b); b.onclick = () => Home.leave(() => this.go());
     await this.finish();
   },
   /* Desde Lecturas recientes: el permiso sobre ese archivo ya existe, se vuelve a pedir el PDF a Google */
-  again(file) { const k = this.get(localStorage, this.KEY); k && k.until > Date.now() ? this.open(file.id, k.token) : this.go(file); }
+  again(file) { const k = this.get(localStorage, this.KEY); k && k.until > Date.now() ? this.open(file.id, k.token, false, file.send) : this.go(file); }
 };
 window.Drive = Drive; Drive.take(); addEventListener('DOMContentLoaded', () => Drive.init());

@@ -136,6 +136,7 @@
   <button id="kNext" title="Página siguiente" aria-label="Página siguiente"><svg><use href="#i-arrow-right"/></svg></button>
   <i class="grow"></i>
   <button id="kAa" title="Letra" aria-label="Tamaño y tipo de letra" aria-haspopup="true" aria-expanded="false"><svg><use href="#i-a-large-small"/></svg></button>
+  <button id="kSend" title="Enviar por correo o WhatsApp" aria-label="Enviar por correo o WhatsApp"><svg><use href="#i-send"/></svg></button>
   <button id="kNight"><svg><use href="#i-moon"/></svg></button>
 </footer>
 <div id="kMenu" class="menu" hidden>
@@ -207,6 +208,10 @@
   <div class="row end"><button value="no" type="button" data-x>Cancelar</button><button class="main" value="ok">Abrir</button></div>
 </form></dialog>
 
+<dialog id="dItem" aria-labelledby="itT">
+  <h2 id="itT"></h2><p class="fine" id="itI"></p>
+  <div class="acts"><button type="button" id="itSend" class="main"><svg><use href="#i-send"/></svg><span>Enviar por correo o WhatsApp</span></button><button type="button" id="itDrop"><svg><use href="#i-x"/></svg><span>Quitar de la lista</span></button><button type="button" data-x>Cancelar</button></div>
+</dialog>
 <dialog id="dLose" aria-labelledby="hLose">
   <h2 id="hLose">Tienes cambios sin guardar</h2>
   <p id="loseT"></p>

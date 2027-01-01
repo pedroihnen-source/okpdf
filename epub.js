@@ -169,7 +169,7 @@ const Book = {
     try { const o = JSON.parse(localStorage.getItem(this.KEY)) || {}; this.size = Math.min(220, Math.max(60, +o.size || 100)); this.font = this.FONTS.some(f => f[0] === o.font) ? o.font : ''; } catch { /* sin memoria en este navegador */ }
     this.root = $('kView').attachShadow({ mode: 'open' }); this.box = el('div'); this.root.append(this.box);
     const sheet = t => { const s = new CSSStyleSheet(); s.replaceSync(t); return s; }; this.base = sheet(this.BASE); this.over = sheet(this.OVER);
-    $('kHome').onclick = () => this.home(); $('kPrev').onclick = () => this.turn(-1); $('kNext').onclick = () => this.turn(1); $('kBack').onclick = () => this.back(); $('kNight').onclick = () => Night.set(!Night.on);
+    $('kHome').onclick = () => this.home(); $('kSend').onclick = () => this.send(); $('kPrev').onclick = () => this.turn(-1); $('kNext').onclick = () => this.turn(1); $('kBack').onclick = () => this.back(); $('kNight').onclick = () => Night.set(!Night.on);
     $('kToc').onclick = e => { e.stopPropagation(); this.index($('kList').hidden); }; $('kListX').onclick = () => this.index(false); $('kAa').onclick = e => { e.stopPropagation(); this.index(false); this.menu($('kMenu').hidden); };
     $('kLess').onclick = () => this.resize(-10); $('kMore').onclick = () => this.resize(10);
     for (const [f, n] of this.FONTS) $('kFonts').append(el('button', { type: 'button', textContent: n, value: f, onclick: () => { this.font = f; this.save(); this.redo(); } })); this.show();
@@ -192,6 +192,8 @@ const Book = {
     if (!this.on || this.busy()) return; this.keep(); this.menu(false); this.index(false); this.on = false; document.body.classList.remove('booking'); document.body.classList.add('empty'); $('start').scrollTop = 0;
     const b = $('sBack'); b.textContent = 'Seguir con ' + this.name; b.hidden = false; b.onclick = () => this.enter(); Shelf.draw(); if (!b.hidden) b.focus({ preventScroll: true });
   },
+  /* El archivo original del libro, con el nombre que traía */
+  send() { if (!this.book) return; this.menu(false); this.index(false); return Share.file(Shelf.items.find(x => x.key === this.key)?.name || this.name + '.epub', this.book.zip.b); },
   /* Se abrió un PDF */
   close() {
     if (!this.book) return; this.keep(); this.on = false; this.job++; document.body.classList.remove('booking'); this.menu(false); this.index(false); this.part?.free(); this.box.replaceChildren(); this.root.adoptedStyleSheets = [];

@@ -247,7 +247,7 @@ body.booking #kBar{color-scheme:dark;flex:none;background:var(--night);color:#f3
 #shelf li{display:flex;align-items:center;gap:2px;border-bottom:1px solid #ffffff14}#shelf li:last-child{border:0}#shelf .go{flex:1;height:auto;display:grid;grid-template-columns:42px minmax(0,1fr);gap:3px 16px;align-items:center;align-content:center;padding:11px 8px 11px 0;text-align:left;white-space:normal;border-radius:12px;min-height:76px}#shelf .go:where(.mouse *):hover b{color:#8ab6ff}
 #shelf .kind{grid-row:1/span 2;width:42px;height:54px;border-radius:5px;background:#1b1e27;box-shadow:inset 0 0 0 1px #ffffff1a;display:grid;place-items:end center;padding-bottom:6px;font-size:13px;font-weight:650;letter-spacing:-.01em;color:#c3c7d4}
 #shelf b{align-self:end;font-size:16px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;transition:color .15s}#shelf small{align-self:start;font-size:14px;font-weight:450;line-height:1.35;color:#9da1b0;font-variant-numeric:tabular-nums}#shelf .go i{display:none}
-#shelf .no{color:#8a8e9c;padding:0;min-width:44px;height:44px;justify-content:center}#shelf .no:where(.mouse *):hover{color:#fff}#shelf .no svg{width:17px;height:17px}#shelf .no.sure{background:#c4262e;color:#fff;border-radius:99px;padding:0 14px}
+#shelf .no{color:#8a8e9c;padding:0;min-width:44px;height:44px;justify-content:center}#shelf .no:where(.mouse *):hover{color:#fff}#shelf .no svg{width:17px;height:17px}
 /* La más reciente, destacada: es la que casi siempre se retoma */
 #shelf li:first-child{border:0;background:#13151c;box-shadow:inset 0 0 0 1px #ffffff14;border-radius:20px;padding:6px 6px 6px 16px;margin-bottom:8px}#shelf li:first-child .kind{grid-row:1/span 3;width:54px;height:70px;border-radius:6px;background:linear-gradient(#f7f8fa,#d3d7e0);box-shadow:none;color:#14161d;font-weight:700}#shelf li:first-child .go{grid-template-columns:54px minmax(0,1fr);min-height:94px}#shelf li:first-child b{font-size:17px;font-weight:650}#shelf li:first-child .go i{display:block;width:100%;height:3px;margin-top:7px;border-radius:9px;background:linear-gradient(90deg,#2b7aff var(--p),#ffffff24 0)}
 .shelved .say{position:sticky;top:40px;align-self:start}
@@ -277,4 +277,7 @@ body.booking #kBar{color-scheme:dark;flex:none;background:var(--night);color:#f3
 
 /* Portadas */
 #shelf .kind.pic,#shelf li:first-child .kind.pic{height:auto;background:none;box-shadow:none;padding:0;place-items:center}#shelf .pic img{display:block;width:100%;height:auto;max-height:62px;object-fit:cover;object-position:top;border-radius:4px;box-shadow:0 0 0 1px #ffffff1f}#shelf li:first-child .pic img{max-height:82px;border-radius:5px}
+
+/* Enviar o quitar un libro */
+#itT{font-size:21px;overflow-wrap:anywhere}#dItem .acts{display:grid;gap:10px;margin-top:18px}#dItem .acts button{height:50px;border-radius:99px;justify-content:center}#dItem .acts button:not(.main){background:var(--field)}
 .howto{margin:0;background:#13151c;border-radius:18px;padding:14px 18px;font-size:15px;line-height:1.45;color:#c9ccd8}.howto b{color:#fff}dialog.ready p{overflow-wrap:anywhere}

@@ -34,7 +34,7 @@ const Shelf = {
   },
   async paint(x, bytes, pdf) {
     if (this.tried.has(x.key)) return; this.tried.add(x.key); let pic; try { pic = await this.picture(x.kind, bytes, pdf); } catch (e) { console.warn('Portada', e); if (pdf) this.tried.delete(x.key); } if (!pic) return;
-    await this.run('readwrite', i => { const q = i.get(x.id); q.onsuccess = () => { if (q.result?.key === x.key) i.put({ ...q.result, pic }); }; }); const o = this.items.find(o => o.id === x.id); if (o?.key === x.key) o.pic = pic; if (!document.querySelector('#shelfL .sure')) this.draw();
+    await this.run('readwrite', i => { const q = i.get(x.id); q.onsuccess = () => { if (q.result?.key === x.key) i.put({ ...q.result, pic }); }; }); const o = this.items.find(o => o.id === x.id); if (o?.key === x.key) o.pic = pic; this.draw();
   },
   /* Los que ya estaban en la lista reciben su portada de a uno, mientras se está en el inicio */
   fill() {
@@ -43,6 +43,17 @@ const Shelf = {
     }, 700);
   },
   todo() { return this.items.find(x => !x.pic && x.size && x.size < 6e7 && !this.tried.has(x.key)); },
+  /* Enviar o quitar */
+  more(x) {
+    const d = $('dItem'), s = this.now(), mine = s?.key === x.key && s; $('itT').textContent = x.title; $('itSend').hidden = !!x.away; $('itI').textContent = x.away ? 'El archivo está en tu otro dispositivo. Para enviarlo desde aquí, ábrelo primero con Elegir archivos.' : mine?.live && x.kind === 'pdf' ? 'Se envía con todo lo que marcaste o escribiste.' : ''; $('itI').hidden = !$('itI').textContent;
+    $('itSend').onclick = () => { d.close(); this.send(x, mine); }; $('itDrop').onclick = () => { d.close(); this.drop(x); }; d.showModal();
+  },
+  async send(x, mine) {
+    const s = this.now(); if (!$('busy').hidden) return; if (mine?.live) return x.kind === 'epub' ? Book.send() : Share.send('any'); if (mine?.dirty) { toast('Tiene cambios sin guardar. Ábrelo y envíalo con Compartir.', 7000); return; }
+    if (x.drive && s?.live && s.dirty) { if (!Store.allowed()) return toast('Guarda primero los cambios del documento abierto.', 7000); await Store.flush().catch(() => {}); } // se puede pasar por Google
+    if (x.drive) return window.Drive?.again ? Drive.again({ ...x.drive, send: true }) : toast('Los libros de Google Drive se envían desde la app web.'); let b; try { b = await this.run('readonly', (i, f) => f.get(x.id)); } catch (e) { console.warn(e); }
+    if (!b) return toast('Este dispositivo borró la copia de ese libro. Ábrelo de nuevo con Elegir archivos.', 8000); return Share.file(x.name, b);
+  },
   /* Documento abierto detrás del inicio, o el que quedó de la última vez */
   now() { if (Book.book) return { key: Book.key, dirty: false, live: true }; const s = new Set(doc.pages.map(p => p.src)); if (s.size) return { key: s.size === 1 ? sources.get([...s][0])?.key : '', dirty: current !== clean, live: true }; return this.session; },
   async go(x) {
@@ -60,8 +71,8 @@ const Shelf = {
     $('shelfL').replaceChildren(...this.items.slice().sort((a, b) => this.seen(b) - this.seen(a)).map(x => {
       const m = all[x.key], part = m?.[3] ?? (x.pages ? ((m?.[0] || 0) + 1) / x.pages : 0), pct = Math.round(Math.min(1, part) * 100), edited = s?.key === x.key && s.dirty;
       const go = el('button', { type: 'button', className: 'go' }, x.pic ? el('span', { className: 'kind pic' }, el('img', { src: x.pic, alt: '' })) : el('span', { className: 'kind', textContent: x.kind === 'epub' ? 'ePub' : 'PDF' }), el('b', { textContent: x.title }), el('small', { textContent: [x.key === x.id && x.drive ? 'Sin leer' : x.kind === 'pdf' && x.pages ? `Página ${(m?.[0] || 0) + 1} de ${x.pages}` : pct + '%', this.when(this.seen(x)), x.drive && 'Google Drive', x.away && 'en otro dispositivo', edited && 'con cambios sin guardar'].filter(Boolean).join(' · ') }), el('i')); go.lastChild.style.setProperty('--p', pct + '%');
-      const no = el('button', { type: 'button', className: 'no', title: 'Quitar de la lista' }, icon('x')); no.setAttribute('aria-label', 'Quitar ' + x.title + ' de la lista'); let t;
-      no.onclick = () => { if (!t) { no.replaceChildren('Quitar'); no.classList.add('sure'); t = setTimeout(() => this.draw(), 4000); return; } clearTimeout(t); this.drop(x); }; go.onclick = () => this.go(x); return el('li', {}, go, no);
+      const no = el('button', { type: 'button', className: 'no', title: 'Enviar o quitar' }, icon('ellipsis')); no.setAttribute('aria-label', 'Enviar o quitar ' + x.title);
+      no.onclick = () => this.more(x); go.onclick = () => this.go(x); return el('li', {}, go, no);
     })); window.Sync?.draw(); this.fill();
   },
   async init(st) {

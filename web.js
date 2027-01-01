@@ -5,7 +5,7 @@
 
   /* iPhone y iPad: guardar en Archivos, imprimir, Mail, WhatsApp y Outlook están en el mismo menú, con el archivo adjunto.
      iOS exige que ese menú se abra justo después de un toque; si preparar el PDF demoró, se pide un toque más. */
-  const type = n => n.endsWith('.zip') ? 'application/zip' : n.endsWith('.docx') ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf';
+  const type = n => /\.epub$/i.test(n) ? 'application/epub+zip' : n.endsWith('.zip') ? 'application/zip' : n.endsWith('.docx') ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf';
   const can = f => { try { return !!navigator.canShare?.({ files: [f] }); } catch { return false; } };
   const attempt = async f => { try { await navigator.share({ files: [f] }); return 'ok'; } catch (e) { return e.name === 'AbortError' ? 'cancel' : (console.warn(e), 'no'); } };
   const ask = (f, label) => new Promise(res => {
@@ -20,7 +20,7 @@
       name = name.replace(/[\\/:*?"<>|]+/g, '-'); const f = new File([data], name, { type: type(name) }); if (!can(f)) return web(name, data);
       const r = await send(f, 'Guardar o enviar'); if (r === 'download') return web(name, data); if (r !== 'ok') toast('No se guardó. Tus cambios siguen en pantalla.', 5000); return r === 'ok';
     };
-    Share.native = async (to, name, bytes) => { const f = new File([bytes], name, { type: 'application/pdf' }); if (!can(f)) return false; const r = await send(f, 'Compartir'); return r === 'download' ? web(name, bytes) : true; };
+    Share.native = async (to, name, bytes) => { const f = new File([bytes], name, { type: type(name) }); if (!can(f)) return false; const r = await send(f, 'Compartir'); return r === 'download' ? web(name, bytes) : true; };
     if (ios) printPdf = async () => { if (!doc.pages.length || !$('busy').hidden) return; const b = await guarded('Preparando la impresión', () => buildPdf(doc.pages, { fixed: true })); if (!b) return; const f = new File([b], Share.name(), { type: 'application/pdf' }); toast('En el menú, elige Imprimir.', 6000); if (!can(f) || await send(f, 'Abrir menú para imprimir') === 'download') web(f.name, b); };
   }
 
@@ -28,7 +28,7 @@
     if (Touch.on) {
       if (can(new File(['%PDF-'], 'a.pdf', { type: 'application/pdf' }))) $('bShare').onclick = e => { e.stopPropagation(); $('more').hidden = true; Share.send('any'); };
       document.querySelector('.sheet h1 + p').textContent = 'Resalta, escribe, llena formularios y une documentos. También abre libros ePub.';
-      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor.\nVersión 1.21.0`;
+      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor.\nVersión 1.22.0`;
       $('sBack').className = 'big';
     }
     if (ios && !installed) $('sBack').after(el('p', { className: 'howto' }, el('b', { textContent: 'Instálala en la pantalla de inicio' }), el('br'), 'En Safari, toca Compartir (puede estar dentro del botón ···) y luego Agregar a inicio.'));
