@@ -17,7 +17,7 @@ const Viewer = {
   },
   reset() {
     for (const w of this.views.values()) w.destroy(); this.views.clear(); $('pages').replaceChildren(); $('thumbs').replaceChildren(); this.thumbs.clear();
-    this.cur = 0; Finder.close(); Notes.close(); this.sync(); Panel.reset(); this.real(); $('viewer').scrollTop = 0; this.track(true);
+    this.cur = 0; Finder.close(); Notes.close(); this.sync(); Panel.reset(); if (Touch.on && Math.min(innerWidth, innerHeight) <= 480) { this.fit = true; this.fitWidth(); } else this.real(); /* en un teléfono el 100% no cabe: se abre al ancho */ $('viewer').scrollTop = 0; this.track(true);
   },
   /* Todo PDF se abre al 100% y se queda así hasta que la persona cambia el tamaño. Si la hoja no cabe por poco, se centra (solo se cortan los márgenes); si no, se parte por su borde izquierdo */
   isReal() { return Math.abs(this.scale - 96 / 72) < .005; },

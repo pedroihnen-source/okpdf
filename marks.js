@@ -94,7 +94,7 @@ const Panel = {
 const Menu = {
   init() {
     const pair = [['bMore', 'more'], ['bShare', 'shareMenu']], close = () => { for (const [b, m] of pair) { $(m).hidden = true; $(b).setAttribute('aria-expanded', false); } };
-    for (const [b, m] of pair) $(b).onclick = e => { e.stopPropagation(); const was = $(m).hidden; close(); if (!was) return; $(m).hidden = false; $(b).setAttribute('aria-expanded', true); const r = $(b).getBoundingClientRect(); $(m).style.top = r.bottom + 6 + 'px'; $(m).style.right = Math.max(8, innerWidth - r.right) + 'px'; $(m).querySelector('button').focus(); };
+    for (const [b, m] of pair) $(b).onclick = e => { e.stopPropagation(); const was = $(m).hidden; close(); if (!was) return; $(m).hidden = false; $(b).setAttribute('aria-expanded', true); const r = $(b).getBoundingClientRect(); $(m).style.top = r.bottom + 6 + 'px'; $(m).style.maxHeight = innerHeight - r.bottom - 16 + 'px'; $(m).style.right = Math.max(8, innerWidth - r.right) + 'px'; $(m).querySelector('button').focus(); };
     document.addEventListener('click', close); document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     const on = (id, fn) => $(id).onclick = () => { close(); Items.endEdit(); fn(); };
     on('mWord', () => saveWord()); on('mPrint', () => printPdf()); on('mSave', saveOptions); on('mOcr', () => Ocr.start()); on('mNum', () => Marks.openNum()); on('mMark', () => Marks.openMark()); on('sMail', () => Share.send('mail')); on('sWa', () => Share.send('wa')); on('sAny', () => Share.send('any'));
