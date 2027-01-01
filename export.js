@@ -7,10 +7,38 @@ async function libDoc(src, flatten) {
   if (flatten && d.catalog.get(N('AcroForm'))) { try { d.getForm().flatten(); } catch (e) { console.warn('No se pudo aplanar el formulario', e); } }
   return d;
 }
+const numsOf = a => a instanceof PDFLib.PDFArray ? a.asArray().map((_, i) => a.lookup(i)?.asNumber?.() ?? NaN) : [], rectOf = dict => { const [x1, y1, x2, y2] = numsOf(dict.lookup(N('Rect'))); return [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)]; };
+/* El dibujo de un campo, listo para pasarlo a la hoja. null: no tiene; '': casilla sin nada que dibujar */
+function faceOf(d, page, dict) {
+  const L = PDFLib, [x, y, x2, y2] = rectOf(dict), w = x2 - x, h = y2 - y; let ref = dict.lookup(N('AP'))?.get?.(N('N')), ap = d.context.lookup(ref); if (ap instanceof L.PDFDict) { const on = dict.lookup(N('AS')) || N('Off'); ref = ap.get(on); ap = d.context.lookup(ref); if (!ap && on === N('Off')) return ''; }
+  if (!ap?.dict || !(ref instanceof L.PDFRef)) return null;
+  const bb = numsOf(ap.dict.lookup(N('BBox'))), m = numsOf(ap.dict.lookup(N('Matrix'))), M = m.length === 6 ? m : [1, 0, 0, 1, 0, 0], q = bb.length === 4 ? [[0, 1], [2, 1], [0, 3], [2, 3]].map(([i, j]) => apply(M, bb[i], bb[j])) : [[0, 0], [w, h]], X = q.map(p => p[0]), Y = q.map(p => p[1]), l = Math.min(...X), b = Math.min(...Y), W = Math.max(...X) - l, H = Math.max(...Y) - b; if (!(W > 0 && H > 0)) return '';
+  ap.dict.set(N('Type'), N('XObject')); ap.dict.set(N('Subtype'), N('Form')); return () => { const k = page.node.newXObject('Campo', ref); page.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(w / W, 0, 0, h / H, x - l * w / W, y - b * h / H), L.drawObject(k), L.popGraphicsState()); };
+}
+/* Lo puesto encima de un campo (texto, firma, visto, imagen…) va en la hoja, y los visores dibujan los campos sobre la hoja: lo taparían. Esos campos pasan a ser
+   parte de la hoja, debajo de lo agregado. Si el PDF se va a seguir editando quedan anotados en la hoja (OKPDFcampos) y vuelven al abrirlo aquí */
+const HELD = 'OKPDFcampos';
+function crosses(it, [x0, y0, x1, y1]) {
+  const into = (x, y) => x > x0 + 1 && x < x1 - 1 && y > y0 + 1 && y < y1 - 1, over = (...b) => { const q = quadBox(it.m, ...b); return Math.min(q[2], x1) - Math.max(q[0], x0) > 1 && Math.min(q[3], y1) - Math.max(q[1], y0) > 1; };
+  if (it.fix || it.t === 'note' || it.t === 'redact' || it.t === 'text' && !it.text.trim()) return false; if (it.t === 'hl') return it.rects.some(r => over(...r)); if (it.t === 'text' || it.t === 'img' || it.t === 'stamp') return over(...bounds(it));
+  let p = null, first = null; for (const [c, ...n] of pathOf(it)) { const q = c === 'Z' ? first : apply(it.m, n.at(-2), n.at(-1)); if (c === 'M') first = q; else if (p) { const k = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2) || 1; for (let i = 0; i <= k; i++) if (into(p[0] + (q[0] - p[0]) * i / k, p[1] + (q[1] - p[1]) * i / k)) return true; } p = q; } return false;
+}
+function underlay(d, page, items, drop, bare) {
+  const an = page.node.Annots(), held = new Set(); if (!an) return;
+  for (let k = 0; k < an.size(); k++) try {
+    const ref = an.get(k), a = an.lookup(k), F = a?.lookup?.(N('F'))?.asNumber?.() || 0; if (!(ref instanceof PDFLib.PDFRef) || a?.lookup(N('Subtype')) !== N('Widget') || F & 2 || F & 32) continue; const box = rectOf(a); if (!items.some(i => crosses(i, box))) continue;
+    const go = bare ? null : faceOf(d, page, a), up = a.lookup(N('Parent')), full = a.get(N('V')) || up?.get?.(N('V')); if (!go && go !== '' && full || full && a.lookup(N('FT')) === N('Sig')) continue; go && go(); held.add(ref);
+  } catch (e) { console.warn('Campo debajo de algo agregado', e); }
+  if (!held.size) return; for (let k = an.size() - 1; k >= 0; k--) if (held.has(an.get(k))) an.remove(k); if (drop) dropFields(d, held, new Set()); else page.node.set(N(HELD), d.context.obj([...held]));
+}
+/* drop: el archivo sale para otra persona y esos campos no vuelven */
+function giveBack(d, page, drop) {
+  const h = page.node.lookup(N(HELD)); page.node.delete(N(HELD)); if (!(h instanceof PDFLib.PDFArray)) return; if (drop) return dropFields(d, new Set(h.asArray()), new Set()); for (const r of h.asArray()) if (d.context.lookup(r)) page.node.addAnnot(r);
+}
 /* Lo que se envía lleva lo escrito en el formulario como parte de la hoja: WhatsApp y varias vistas previas no dibujan los campos, y quien recibe los vería vacíos.
    Los campos sin llenar siguen siendo campos. Cada uno por su cuenta: si uno falla, queda como estaba */
 async function pressForm(d) {
-  const L = PDFLib; if (!d.catalog.get(N('AcroForm'))) return false; const form = d.getForm(), home = new Map(), nums = a => a instanceof L.PDFArray ? a.asArray().map((_, i) => a.lookup(i)?.asNumber?.() ?? NaN) : []; let n = 0;
+  const L = PDFLib; if (!d.catalog.get(N('AcroForm'))) return false; const form = d.getForm(), home = new Map(); let n = 0;
   for (const page of d.getPages()) { const an = page.node.Annots(); if (an) for (let k = 0; k < an.size(); k++) home.set(an.lookup(k), page); }
   const text = v => v instanceof L.PDFArray ? v.asArray().map((_, i) => text(v.lookup(i))).join('\n') : v instanceof L.PDFName ? v.decodeText() : v?.decodeText?.() ?? '';
   for (const f of form.getFields()) try {
@@ -18,11 +46,9 @@ async function pressForm(d) {
     const draw = [];
     for (const { dict } of a.getWidgets()) {
       const page = home.get(dict), F = dict.lookup(N('F'))?.asNumber?.() || 0; if (!page || F & 2 || F & 32) continue; // ocultos
-      const [x1, y1, x2, y2] = nums(dict.lookup(N('Rect'))), x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1); if (!(w > 0 && h > 0)) continue;
-      let ref = dict.lookup(N('AP'))?.get?.(N('N')), ap = d.context.lookup(ref); if (ap instanceof L.PDFDict) { const on = dict.lookup(N('AS')) || N('Off'); ref = ap.get(on); ap = d.context.lookup(ref); if (!ap && on === N('Off')) continue; }
-      if (ap?.dict && ref instanceof L.PDFRef) {
-        const bb = nums(ap.dict.lookup(N('BBox'))), m = nums(ap.dict.lookup(N('Matrix'))), M = m.length === 6 ? m : [1, 0, 0, 1, 0, 0], q = bb.length === 4 ? [[0, 1], [2, 1], [0, 3], [2, 3]].map(([i, j]) => apply(M, bb[i], bb[j])) : [[0, 0], [w, h]], X = q.map(p => p[0]), Y = q.map(p => p[1]), l = Math.min(...X), b = Math.min(...Y), W = Math.max(...X) - l, H = Math.max(...Y) - b; if (!(W > 0 && H > 0)) continue;
-        ap.dict.set(N('Type'), N('XObject')); ap.dict.set(N('Subtype'), N('Form')); draw.push(() => { const k = page.node.newXObject('Campo', ref); page.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(w / W, 0, 0, h / H, x - l * w / W, y - b * h / H), L.drawObject(k), L.popGraphicsState()); });
+      const [x, y, x2, y2] = rectOf(dict), w = x2 - x, h = y2 - y; if (!(w > 0 && h > 0)) continue;
+      const face = faceOf(d, page, dict); if (face === '') continue;
+      if (face) { draw.push(face);
       } else { // letras fuera de la fuente del campo: el lector tendría que dibujarlas
         const flags = a.getInheritableAttribute(N('Ff'))?.asNumber?.() || 0; if (box || flags & 8192) throw Error('sin aspecto'); const many = !!(flags & 4096) && type === N('Tx'), it = { t: 'text', text: val, font: 'Helvetica', size: many ? 11 : Math.max(5, Math.min(h * .6, 12)), color: '#000000', m: [1, 0, 0, -1, x + 2, y + h - 2] }; if (many) it.max = w - 4;
         const [, , tw, th] = bounds(it), k = Math.min(1, (w - 4) / tw, (h - 2) / th); it.m = [k, 0, 0, -k, x + 2, many ? y + h - 2 : y + (h + th * k) / 2]; draw.push(() => paintOn(d, page, [it], {}));
@@ -79,7 +105,7 @@ const Reedit = {
           const pics = data.dict.lookup(N('Pics')); for (const id of pics?.keys?.() || []) { const p = pics.lookup(id), mime = p.dict.lookup(N('Mime')).decodeText(); if (!/^image\/(png|jpeg)$/.test(mime)) throw Error('imagen'); add[id.decodeText()] = `data:${mime};base64,` + b64(p.contents); }
           list.remove(k); (out[i] ??= []).unshift(...j.items.map(it => ({ ...it, id: uid() }))); marks = j.marks; const res = page.node.Resources(); for (let q = 0; q < j.res.length; q += 2) res?.lookup(N(j.res[q]))?.delete?.(N(j.res[q + 1]));
         }
-        const an = page.node.Annots(); if (an) for (let k = an.size() - 1; k >= 0; k--) if (an.lookup(k)?.get?.(N('OKPDF'))) an.remove(k);
+        giveBack(d, page); const an = page.node.Annots(); if (an) for (let k = an.size() - 1; k >= 0; k--) if (an.lookup(k)?.get?.(N('OKPDF'))) an.remove(k);
       });
       if (!out.length) return; sweep(d, new Set(all.map(p => p.ref))); await swapSource(src, await d.save({ rewrite: true, updateFieldAppearances: false, addDefaultPage: false }));
       Object.assign(pictures, add); src.items = out; src.marks = marks || {};
@@ -91,7 +117,9 @@ Reedit.seal = async bytes => {
   const text = (t, b) => { for (let i = 0; i < b.length; i += 1 << 20) if (new TextDecoder('latin1').decode(b.subarray(i, i + (1 << 20) + 8)).includes(t)) return true; }; if (text('/Encrypt', bytes)) return bytes; // uno con contraseña sale tal como se guardó
   const mine = text('/OKPDF', bytes), L = PDFLib; let d; try { d = await L.PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false }); if (!mine && (!d.catalog.get(N('AcroForm')) || signed(d) || !await pressForm(d))) return bytes; } catch (e) { if (mine) throw e; console.warn(e); return bytes; }
   const pages = d.getPages(); if (mine) await pressForm(d);
-  for (const page of pages) { const c = page.node.Contents(); for (const s of c instanceof L.PDFArray ? c.asArray().map(r => d.context.lookup(r)) : [c]) s?.dict?.delete(N('OKPDF')); const an = page.node.Annots(); if (an) for (let k = an.size() - 1; k >= 0; k--) if (an.lookup(k)?.get?.(N('OKPDF'))) an.remove(k); }
+  for (const page of pages) { const c = page.node.Contents();
+    if (mine && page.node.get(N(HELD))) giveBack(d, page, true); else if (mine && c instanceof L.PDFArray) for (let k = 0; k < c.size(); k++) { const s = c.lookup(k)?.dict?.lookup(N('OKPDF')); if (s?.dict) try { underlay(d, page, JSON.parse(new TextDecoder().decode(L.decodePDFRawStream(s).decode())).items, true, true); } catch (e) { console.warn(e); } } // guardado antes de 1.24.5: el campo vacío taparía lo de encima
+ for (const s of c instanceof L.PDFArray ? c.asArray().map(r => d.context.lookup(r)) : [c]) s?.dict?.delete(N('OKPDF')); const an = page.node.Annots(); if (an) for (let k = an.size() - 1; k >= 0; k--) if (an.lookup(k)?.get?.(N('OKPDF'))) an.remove(k); }
   await d.flush(); sweep(d, new Set(pages.map(p => p.ref))); return d.save({ rewrite: true, updateFieldAppearances: false, addDefaultPage: false });
 };
 const signed = d => d.getForm().getFields().some(f => f.acroField.getInheritableAttribute(N('FT')) === N('Sig') && f.acroField.getInheritableAttribute(N('V'))); // cambiarlo anularía la firma electrónica
@@ -99,7 +127,7 @@ const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32766) s += bt
 
 async function drawItemsOn(d, page, items, cache, fixed) {
   const before = Reedit.names(page), kept = [];
-  page.getContentStream();
+  page.getContentStream(); underlay(d, page, items, fixed || items.some(i => i.t === 'redact'));
   for (const it of items) {
     if (it.t === 'redact') continue; let k = it;
     if (it.fix) { // el fondo tapa además subrayados y, si es escaneado, la imagen de las letras

@@ -168,6 +168,8 @@ const Items = {
     if (e.target.closest('.forms')) return;
     if (this.tool === 'text') {
       e.preventDefault(); if (f.it?.t === 'text') return this.edit(w, f.it);
+      // Sobre un campo del formulario se escribe en el campo: un texto encima quedaría tapado por él en otros visores
+      const box = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.matches('.forms :is(input:not([type=checkbox]):not([type=radio]),textarea):not(:disabled)')); if (box) return box.focus({ preventScroll: true });
       const u = this.user(w, e), m = this.frame(w, u), { size, font, bold, ital, color } = this.style; m[4] -= m[2] * size * .6; m[5] -= m[3] * size * .6;
       const r = w.el.getBoundingClientRect(), max = Math.max(60, (r.right - e.clientX) / Viewer.scale - 8);
       return this.edit(w, this.add(w, { t: 'text', m, text: '', size, font, bold, ital, color, max }));
