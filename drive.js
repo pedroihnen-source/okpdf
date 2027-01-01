@@ -10,19 +10,20 @@ const Drive = {
     const q = new URLSearchParams(location.hash.slice(1)); for (const [k, v] of new URLSearchParams(location.search)) if (!q.has(k)) q.set(k, v);
     if (!this.ID || !q.has('state') || !(q.has('access_token') || q.has('error'))) return; history.replaceState(null, '', location.pathname); this.back = q; Main.picking = true;
   },
-  go(file) {
+  go(file, sync) {
     const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''), p = { client_id: this.ID, redirect_uri: location.origin + location.pathname.replace(/index\.html$/, ''), response_type: 'token', scope: 'https://www.googleapis.com/auth/drive.file', state };
-    if (!file) Object.assign(p, { prompt: 'consent', trigger_onepick: 'true', mimetypes: 'application/pdf,application/epub+zip' });
-    if (!navigator.onLine) return toast('Para abrir un PDF de Google Drive necesitas conexión a internet.'); this.put(localStorage, this.ASK, { state, file, at: Date.now() }); location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams(p));
+    if (file || sync) { const m = window.Sync?.st.mail; if (m) p.login_hint = m; } else Object.assign(p, { prompt: 'consent', trigger_onepick: 'true', mimetypes: 'application/pdf,application/epub+zip' });
+    if (!navigator.onLine) return toast('Para usar Google Drive necesitas conexión a internet.'); this.put(localStorage, this.ASK, { state, file, sync, at: Date.now() }); location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams(p));
   },
   async finish() {
     const q = this.back; this.back = null; if (!q) return; const ask = this.get(localStorage, this.ASK); this.put(localStorage, this.ASK);
     try {
       if (ask && q.get('state') !== ask.state) return toast('Google respondió a otro pedido. Prueba otra vez.');
-      if (q.has('error')) return toast(q.get('error') === 'access_denied' ? 'No se abrió ningún archivo de Google Drive.' : 'Google no dio el permiso. Detalle: ' + q.get('error').slice(0, 80), 9000);
-      const token = q.get('access_token'), id = (q.get('picked_file_ids') || '').split(',')[0] || ask?.file?.id; if (!id) return toast('No elegiste ningún PDF.');
+      if (q.has('error')) return toast(q.get('error') === 'access_denied' ? ask?.sync ? 'No se sincronizó: falta tu permiso en Google.' : 'No se abrió ningún archivo de Google Drive.' : 'Google no dio el permiso. Detalle: ' + q.get('error').slice(0, 80), 9000);
+      const token = q.get('access_token'), id = (q.get('picked_file_ids') || '').split(',')[0] || ask?.file?.id; if (!id && !ask?.sync) return toast(ask ? 'No elegiste ningún PDF.' : 'Google no volvió a esta ventana. Ábrela otra vez desde tu pantalla de inicio y repite.', 9000);
       // iOS puede volver en una ventana aparte, que no conoce el pedido: se confirma antes de abrir
-      if (!ask && !await this.confirm()) return; this.put(sessionStorage, this.KEY, { token, until: Date.now() + (+q.get('expires_in') || 3000) * 1000 - 60000 }); await this.open(id, token);
+      if (!ask && !await this.confirm()) return; this.put(localStorage, this.KEY, { token, until: Date.now() + (+q.get('expires_in') || 3000) * 1000 - 60000 });
+      if (ask?.sync) { const ok = await Sync.run(); return toast(ok ? 'Lecturas sincronizadas.' : Sync.bad || 'No se pudo sincronizar.', 6000); } if (Sync.st.on) await Promise.race([Sync.run(), new Promise(r => setTimeout(r, 5000))]); await this.open(id, token);
     } finally { Main.picking = false; }
   },
   confirm() {
@@ -34,7 +35,7 @@ const Drive = {
       busy('Abriendo desde Google Drive'); const m = await (await call('?fields=name,size&supportsAllDrives=true')).json(), r = await call('?alt=media&supportsAllDrives=true'), parts = []; let n = 0, shown = 0;
       for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; if (+m.size && n - shown > m.size / 50) { shown = n; busy('Abriendo ' + m.name, n, +m.size); } } f = new File(parts, m.name);
     } catch (e) {
-      console.warn('Drive', e); if (e.status === 401) this.put(sessionStorage, this.KEY);
+      console.warn('Drive', e); if (e.status === 401) this.put(localStorage, this.KEY);
       return toast(e.status === 401 ? 'El permiso de Google venció. Prueba otra vez.' : e.status === 403 || e.status === 404 ? 'Google Drive no dejó leer ese archivo. Elígelo de nuevo con Abrir desde Google Drive. Detalle: ' + e.status : 'No pude traer el PDF de Google Drive. Revisa la conexión y prueba otra vez.', 10000);
     } finally { busy(); }
     await Main.ready; await openFiles([f], { drive: { id, name: f.name } });
@@ -44,6 +45,6 @@ const Drive = {
     await this.finish();
   },
   /* Desde Lecturas recientes: el permiso sobre ese archivo ya existe, se vuelve a pedir el PDF a Google */
-  again(file) { const k = this.get(sessionStorage, this.KEY); k && k.until > Date.now() ? this.open(file.id, k.token) : this.go(file); }
+  again(file) { const k = this.get(localStorage, this.KEY); k && k.until > Date.now() ? this.open(file.id, k.token) : this.go(file); }
 };
 window.Drive = Drive; Drive.take(); addEventListener('DOMContentLoaded', () => Drive.init());

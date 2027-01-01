@@ -267,4 +267,7 @@ body.booking #kBar{color-scheme:dark;flex:none;background:var(--night);color:#f3
 #dictGo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom));z-index:22;background:var(--blue);color:#fff;border-radius:99px;padding:0 20px;height:48px;box-shadow:var(--high);max-width:calc(100vw - 32px);font-weight:600}#dictGo span{overflow:hidden;text-overflow:ellipsis}#dictGo b{font-weight:750}
 #dDict{max-height:min(78dvh,680px);overflow-y:auto}#hDict{overflow-wrap:anywhere}#dDict h3{margin:16px 0 4px;font-size:14px;font-weight:650;color:var(--dim)}#dDict .def{margin:0;padding:9px 0;border-top:1px solid var(--line);line-height:1.45;user-select:text;-webkit-user-select:text}#dDict .def em{color:var(--dim)}#dDict .def .link{display:inline;min-height:0;padding:0}#dDict a{color:var(--text)}
 .langs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}.langs button{background:var(--field);border-radius:99px;padding:0 16px}.langs [aria-pressed=true]{background:var(--blue);color:#fff}
+
+/* Sincronizar lecturas */
+#syncBox{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;margin:-8px 0 12px}#syncBox .link{padding-left:0}#syncBox small{align-self:center!important;color:#9da1b0;font-size:14px}.shelved .say>#syncBox{order:1}
 .howto{margin:0;background:#13151c;border-radius:18px;padding:14px 18px;font-size:15px;line-height:1.45;color:#c9ccd8}.howto b{color:#fff}dialog.ready p{overflow-wrap:anywhere}

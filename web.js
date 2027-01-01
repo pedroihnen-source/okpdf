@@ -28,7 +28,7 @@
     if (Touch.on) {
       if (can(new File(['%PDF-'], 'a.pdf', { type: 'application/pdf' }))) $('bShare').onclick = e => { e.stopPropagation(); $('more').hidden = true; Share.send('any'); };
       document.querySelector('.sheet h1 + p').textContent = 'Resalta, escribe, llena formularios y une documentos. También abre libros ePub.';
-      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor.\nVersión 1.17.0`;
+      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor.\nVersión 1.18.0`;
       $('sBack').className = 'big';
     }
     if (ios && !installed) $('sBack').after(el('p', { className: 'howto' }, el('b', { textContent: 'Instálala en la pantalla de inicio' }), el('br'), 'En Safari, toca Compartir (puede estar dentro del botón ···) y luego Agregar a inicio.'));

@@ -11,23 +11,25 @@ const Shelf = {
   async add({ key, name, title, kind = 'pdf', bytes, pages, drive }) {
     try {
       if (!key || !drive && (!bytes || bytes.length > this.BIG)) return; const id = drive ? 'drive:' + drive.id : key, copy = drive ? null : bytes;
-      await this.load(); const had = this.items.some(x => x.id === id), x = { id, key, name, title: title || name.replace(/\.(pdf|epub)$/i, ''), kind, pages, drive, size: copy?.length || 0, at: Date.now() };
-      const rest = this.items.filter(o => o.id !== id), out = rest.slice(this.MAX - 1); let sum = x.size; for (const o of rest.slice(0, this.MAX - 1)) { sum += o.size || 0; if (sum > this.ROOM && o.size) out.push(o); } // lo leído hace más tiempo sale primero
-      await this.run('readwrite', (i, f) => { for (const o of out) { i.delete(o.id); f.delete(o.id); } i.put(x); if (copy && !had) f.put(copy, id); }); await this.load(); this.draw();
+      await this.load(); const had = this.items.some(x => x.id === id && !x.away), x = { id, key, name, title: title || name.replace(/\.(pdf|epub)$/i, ''), kind, pages, drive, size: copy?.length || 0, at: Date.now() };
+      const rest = this.items.filter(o => o.id !== id && !(o.away && o.key === key)), gone = this.items.filter(o => o.id !== id && o.away && o.key === key), out = rest.slice(this.MAX - 1); let sum = x.size; for (const o of rest.slice(0, this.MAX - 1)) { sum += o.size || 0; if (sum > this.ROOM && o.size) out.push(o); } // lo leído hace más tiempo sale primero
+      await this.run('readwrite', (i, f) => { for (const o of [...out, ...gone]) { i.delete(o.id); f.delete(o.id); } i.put(x); if (copy && !had) f.put(copy, id); }); await this.load(); this.draw(); window.Sync?.later();
     } catch (e) { console.warn('Lecturas recientes', e); }
   },
-  async drop(x) {
+  async drop(x, all = true) {
+    if (all) window.Sync?.gone(x); // también en los otros dispositivos
     await this.run('readwrite', (i, f) => { i.delete(x.id); f.delete(x.id); }); await this.load();
     if (!this.now()?.live && this.session?.key === x.key && !this.session.dirty) { await Store.clear(); this.session = null; $('sBack').hidden = true; } else if (this.now()?.key === x.key) $('sBack').hidden = false; this.draw();
   },
   /* Documento abierto detrás del inicio, o el que quedó de la última vez */
   now() { if (Book.book) return { key: Book.key, dirty: false, live: true }; const s = new Set(doc.pages.map(p => p.src)); if (s.size) return { key: s.size === 1 ? sources.get([...s][0])?.key : '', dirty: current !== clean, live: true }; return this.session; },
   async go(x) {
-    if (!$('busy').hidden) return; const s = this.now(); if (s && s.key === x.key) return $('sBack').onclick();
+    if (!$('busy').hidden) return; const s = this.now(); if (s && s.key === x.key) { $('sBack').onclick(); if (s.live) window.Sync?.follow(x.key); return; }
+    if (x.away) { toast(`Abriste «${x.title}» en otro dispositivo. Elígelo aquí una vez y seguirás donde quedaste.`, 9000); return $('sOpen').click(); }
     Home.leave(async () => {
       if (x.drive) return window.Drive?.again ? Drive.again(x.drive) : toast('Los libros de Google Drive se abren en la app web.');
       busy('Abriendo ' + x.title); let b; try { await Main.ready; b = await this.run('readonly', (i, f) => f.get(x.id)); } catch (e) { console.warn(e); } finally { busy(); }
-      if (!b) { toast('Este dispositivo borró la copia de ese libro. Ábrelo de nuevo con Elegir archivos.', 8000); return this.drop(x); } await openFiles([new File([b], x.name)], { key: x.key });
+      if (!b) { toast('Este dispositivo borró la copia de ese libro. Ábrelo de nuevo con Elegir archivos.', 8000); return this.drop(x, false); } await openFiles([new File([b], x.name)], { key: x.key });
     });
   },
   when(t) { const d = new Date(t), day = x => new Date(x).setHours(0, 0, 0, 0), n = Math.round((day(Date.now()) - day(t)) / 864e5), h = d.toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' }); return n <= 0 ? 'Hoy, ' + h : n === 1 ? 'Ayer, ' + h : d.toLocaleDateString('es', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }); },
@@ -35,10 +37,10 @@ const Shelf = {
     const box = $('shelf'), s = this.now(), all = Reading.all(); box.hidden = !this.items.length; document.body.classList.toggle('shelved', !!this.items.length); if (this.has(s)) $('sBack').hidden = true;
     $('shelfL').replaceChildren(...this.items.slice().sort((a, b) => this.seen(b) - this.seen(a)).map(x => {
       const m = all[x.key], part = m?.[3] ?? (x.pages ? ((m?.[0] || 0) + 1) / x.pages : 0), pct = Math.round(Math.min(1, part) * 100), edited = s?.key === x.key && s.dirty;
-      const go = el('button', { type: 'button', className: 'go' }, el('span', { className: 'kind', textContent: x.kind === 'epub' ? 'ePub' : 'PDF' }), el('b', { textContent: x.title }), el('small', { textContent: [x.kind === 'pdf' && x.pages ? `Página ${(m?.[0] || 0) + 1} de ${x.pages}` : pct + '%', this.when(this.seen(x)), x.drive && 'Google Drive', edited && 'con cambios sin guardar'].filter(Boolean).join(' · ') }), el('i')); go.lastChild.style.setProperty('--p', pct + '%');
+      const go = el('button', { type: 'button', className: 'go' }, el('span', { className: 'kind', textContent: x.kind === 'epub' ? 'ePub' : 'PDF' }), el('b', { textContent: x.title }), el('small', { textContent: [x.kind === 'pdf' && x.pages ? `Página ${(m?.[0] || 0) + 1} de ${x.pages}` : pct + '%', this.when(this.seen(x)), x.drive && 'Google Drive', x.away && 'en otro dispositivo', edited && 'con cambios sin guardar'].filter(Boolean).join(' · ') }), el('i')); go.lastChild.style.setProperty('--p', pct + '%');
       const no = el('button', { type: 'button', className: 'no', title: 'Quitar de la lista' }, icon('x')); no.setAttribute('aria-label', 'Quitar ' + x.title + ' de la lista'); let t;
       no.onclick = () => { if (!t) { no.replaceChildren('Quitar'); no.classList.add('sure'); t = setTimeout(() => this.draw(), 4000); return; } clearTimeout(t); this.drop(x); }; go.onclick = () => this.go(x); return el('li', {}, go, no);
-    }));
+    })); window.Sync?.draw();
   },
   async init(st) {
     try {

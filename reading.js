@@ -10,9 +10,11 @@ const Reading = {
     return n.toString(36) + '-' + (h >>> 0).toString(36) + (g >>> 0).toString(36);
   },
   all() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch { return {}; } },
+  /* Si no se movió, conserva la fecha: así, al sincronizar, no le gana a lo leído después en otro dispositivo */
+  last: {}, write(m) { try { localStorage.setItem(this.KEY, JSON.stringify(m)); } catch { /* este navegador no deja guardar */ } },
   put(key, i, y, part) {
-    const m = this.all(); m[key] = [i, Math.round(y * 1000) / 1000, Date.now()]; if (part !== undefined) m[key].push(Math.round(part * 1000) / 1000); const k = Object.keys(m); if (k.length > this.MAX) { k.sort((a, b) => m[a][2] - m[b][2]); for (const x of k.slice(0, k.length - this.MAX)) delete m[x]; }
-    try { localStorage.setItem(this.KEY, JSON.stringify(m)); } catch { /* este navegador no deja guardar */ }
+    const m = this.all(), same = o => o && o[0] === i && Math.abs(o[1] - y) < .004, still = same(this.last[key]) || same(m[key]); this.last[key] = [i, y]; if (still && m[key]) return; m[key] = [i, Math.round(y * 1000) / 1000, Date.now()]; window.Sync?.moved.delete(key); window.Sync?.later(); if (part !== undefined) m[key].push(Math.round(part * 1000) / 1000); const k = Object.keys(m); if (k.length > this.MAX) { k.sort((a, b) => m[a][2] - m[b][2]); for (const x of k.slice(0, k.length - this.MAX)) delete m[x]; }
+    this.write(m);
   },
   at() { const v = $('viewer'), p = doc.pages[Viewer.cur], w = p && Viewer.views.get(p.id); if (!w || !v.clientHeight) return null; const r = w.el.getBoundingClientRect(); return { p, y: Math.max(0, Math.min(.98, (v.getBoundingClientRect().top + 12 - r.top) / r.height)) }; },
   /* Mientras se lee, cada 0,3 s y no al cerrar: iOS puede terminar la app sin avisar */
