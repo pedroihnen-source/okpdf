@@ -295,4 +295,7 @@ body.booking #kBar{color-scheme:dark;flex:none;background:var(--night);color:#f3
 
 /* Cambios sin copia de respaldo: señal en Guardar */
 body.unsafe #bSave{position:relative}body.unsafe #bSave::after{content:"";position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:#ffb020;box-shadow:0 0 0 2px var(--bar,#000)}
+
+/* Cuenta de Google en uso (solo app web) */
+#sAcct{color:#b4b8c6;font-size:14px;overflow-wrap:anywhere}#dAcct b{overflow-wrap:anywhere}#dAcct .acts{display:grid;gap:10px;margin-top:18px}#dAcct .acts button{height:50px;border-radius:99px;justify-content:center}#dAcct .acts button:not(.main){background:var(--field)}
 .howto{margin:0;background:#13151c;border-radius:18px;padding:14px 18px;font-size:15px;line-height:1.45;color:#c9ccd8}.howto b{color:#fff}dialog.ready p{overflow-wrap:anywhere}
