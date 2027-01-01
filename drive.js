@@ -11,10 +11,10 @@ const Drive = {
     if (!this.ID || !q.has('state') || !(q.has('access_token') || q.has('error'))) return; history.replaceState(null, '', location.pathname); this.back = q; Main.picking = true;
   },
   /* Con una cuenta que ya dio permiso se pide primero sin pantallas (prompt=none); si Google necesita mostrar algo, lo dice y se repite con ellas. Elegir archivos siempre pasa por Google */
-  go(file, sync, loud) {
+  go(file, sync, loud, only) {
     const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''), p = { client_id: this.ID, redirect_uri: location.origin + location.pathname.replace(/index\.html$/, ''), response_type: 'token', scope: 'https://www.googleapis.com/auth/drive.file', state };
     // Un iPad puede tener varias cuentas: se elige la primera vez y después se usa la que funcionó
-    const mail = Sync.st.mail, pick = !file && !sync, quiet = !!mail && !pick && !loud, ask = quiet ? 'none' : [!mail && 'select_account', pick && 'consent'].filter(Boolean).join(' '); if (mail) p.login_hint = mail; if (ask) p.prompt = ask; if (pick) Object.assign(p, { trigger_onepick: 'true', allow_multiple: 'true', mimetypes: 'application/pdf,application/epub+zip' });
+    const mail = Sync.st.mail, pick = !file && !sync, quiet = !!mail && !pick && !loud, ask = quiet ? 'none' : [!mail && 'select_account', pick && 'consent'].filter(Boolean).join(' '); if (mail) p.login_hint = mail; if (ask) p.prompt = ask; if (pick) Object.assign(p, { trigger_onepick: 'true', allow_multiple: 'true', mimetypes: 'application/pdf,application/epub+zip', ...(only && { file_ids: only }) }); // «only»: un enlace de Drive, el selector muestra solo ese archivo
     if (!navigator.onLine) return toast('Para usar Google Drive necesitas conexión a internet.'); this.put(localStorage, this.ASK, { state, file, sync, quiet, at: Date.now() }); location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams(p));
   },
   async finish() {
@@ -44,12 +44,12 @@ const Drive = {
       for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; if (+m.size && n - shown > m.size / 50) { shown = n; busy('Abriendo ' + m.name, n, +m.size); } } f = new File(parts, m.name);
     } catch (e) {
       console.warn('Drive', e); if (e.status === 401) { this.put(localStorage, this.KEY); if (!fresh) return this.go({ id }); }
-      return toast(e.status === 401 ? 'El permiso de Google venció. Prueba otra vez.' : e.status === 403 || e.status === 404 ? 'Google Drive no dejó leer ese archivo. Elígelo de nuevo con Abrir desde Google Drive. Detalle: ' + e.status : 'No pude traer el PDF de Google Drive. Revisa la conexión y prueba otra vez.', 10000);
+      return toast(e.status === 401 ? 'El permiso de Google venció. Prueba otra vez.' : e.status === 403 || e.status === 404 ? 'Google Drive no dejó leer ese archivo. Elígelo de nuevo con el botón Google Drive. Detalle: ' + e.status : 'No pude traer el PDF de Google Drive. Revisa la conexión y prueba otra vez.', 10000);
     } finally { busy(); }
     await Main.ready; await openFiles([f], { drive: { id, name: f.name } });
   },
   async init() {
-    if (!this.ID) return; const b = el('button', { id: 'sDrive', className: 'big', type: 'button', textContent: 'Abrir desde Google Drive' }); $('sOpen').after(b); b.onclick = () => Home.leave(() => this.go());
+    if (!this.ID) return; const b = el('button', { id: 'sDrive', className: 'big', type: 'button', textContent: 'Google Drive' }); b.setAttribute('aria-label', 'Abrir desde Google Drive'); $('sOpen').after(b); b.onclick = () => Home.leave(() => this.go());
     await this.finish();
   },
   /* Desde Lecturas recientes: el permiso sobre ese archivo ya existe, se vuelve a pedir el PDF a Google */

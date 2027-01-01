@@ -7,7 +7,7 @@ const Main = {
     if (Touch.ios) { n.removeAttribute('accept'); n.multiple = append; } this.mark(true); n.click();
   },
   /* iOS puede no entregar el archivo de otra app (Google Drive) o cerrar OKPDF con el selector abierto: que nunca quede en silencio */
-  drive: () => $('sDrive') ? 'Si es de Google Drive, usa el botón Abrir desde Google Drive.' : 'iOS no siempre entrega los archivos de Google Drive.',
+  drive: () => $('sDrive') ? 'Si es de Google Drive, usa el botón Google Drive.' : 'iOS no siempre entrega los archivos de Google Drive.',
   mark(on) { if (Touch.ios) try { on ? localStorage.setItem('okpdf-eligiendo', Date.now()) : localStorage.removeItem('okpdf-eligiendo'); } catch { /* sin memoria en este navegador */ } },
   lost() { let t = 0; try { t = +localStorage.getItem('okpdf-eligiendo'); } catch { /* igual */ } this.mark(false); if (t && Date.now() - t < 6e5) toast('El iPhone o iPad reinició OKPDF mientras elegías el archivo. Prueba otra vez. ' + this.drive(), 16000); },
   /* Un archivo que recién se descarga puede fallar en la primera lectura */
