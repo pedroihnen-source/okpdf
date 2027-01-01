@@ -33,9 +33,9 @@ const Drive = {
   },
   /* Varios a la vez: quedan en Lecturas recientes, sin bajarlos. La huella de cada uno se conoce al abrirlo */
   async several(ids, token) {
-    await Main.ready; busy('Agregando a tus lecturas'); let n = 0; const got = await Promise.all(ids.slice(0, Shelf.MAX).map(id => fetch(this.API + encodeURIComponent(id) + '?fields=name,mimeType&supportsAllDrives=true', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(m => m && [id, m]).catch(() => null)));
-    await Shelf.load(); for (const [id, m] of got.filter(Boolean).reverse()) { n++; if (!Shelf.items.some(x => x.id === 'drive:' + id)) await Shelf.add({ key: 'drive:' + id, name: m.name, kind: /epub/.test(m.mimeType) ? 'epub' : 'pdf', drive: { id, name: m.name } }); } busy(); Shelf.draw();
-    toast(n ? `${n === 1 ? 'Quedó 1 lectura' : `Quedaron ${n} lecturas`} en tu lista. Toca la que quieras abrir.` + (n < ids.length ? ` Faltaron ${ids.length - n}.` : '') : 'No pude leer esos archivos de Google Drive. Prueba otra vez.', 7000);
+    await Main.ready; busy('Agregando a tu lista'); let n = 0; const got = await Promise.all(ids.slice(0, Shelf.MAX).map(id => fetch(this.API + encodeURIComponent(id) + '?fields=name,mimeType&supportsAllDrives=true', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(m => m && [id, m]).catch(() => null)));
+    await Shelf.load(); for (const [id, m] of got.filter(Boolean).reverse()) { n++; if (!Shelf.items.some(x => x.id === 'drive:' + id)) await Shelf.add({ key: 'drive:' + id, name: m.name, kind: /epub/.test(m.mimeType) ? 'epub' : 'pdf', drive: { id, name: m.name } }); } if (got.some(Boolean) && got.every(g => !g || /epub/.test(g[1].mimeType))) Home.set('lib'); busy(); Shelf.draw();
+    toast(n ? `${n === 1 ? 'Quedó 1 archivo' : `Quedaron ${n} archivos`} en tu ${Home.tab === 'lib' ? 'Biblioteca' : 'Escritorio'}. Toca la que quieras abrir.` + (n < ids.length ? ` Faltaron ${ids.length - n}.` : '') : 'No pude leer esos archivos de Google Drive. Prueba otra vez.', 7000);
   },
   /* «send»: se baja solo para el envío, sin abrirlo ni dejar copia */
   async open(id, token, fresh, send) {
@@ -50,7 +50,7 @@ const Drive = {
     if (send) return Share.file(f.name, new Uint8Array(await f.arrayBuffer())); await Main.ready; await openFiles([f], { drive: { id, name: f.name } });
   },
   async init() {
-    if (!this.ID) return; const b = el('button', { id: 'sDrive', className: 'big', type: 'button', textContent: 'Google Drive' }); b.setAttribute('aria-label', 'Abrir desde Google Drive'); $('sOpen').after(b); b.onclick = () => Home.leave(() => this.go());
+    if (!this.ID) return; const b = el('button', { id: 'sDrive', className: 'big', type: 'button' }); b.append(el('span', { className: 'x', textContent: 'Google ' }), 'Drive'); b.setAttribute('aria-label', 'Abrir desde Google Drive'); $('sOpen').after(b); b.onclick = () => Home.leave(() => this.go());
     await this.finish();
   },
   /* Desde Lecturas recientes: el permiso sobre ese archivo ya existe, se vuelve a pedir el PDF a Google */

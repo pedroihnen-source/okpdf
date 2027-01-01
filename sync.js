@@ -17,13 +17,13 @@ const Sync = {
     const keys = [...new Set(live.map(l => l[1].key))].sort(), gone = Object.entries(o.gone).filter(([, d]) => Date.now() - d < 180 * 864e5).sort((p, q) => p[0] < q[0] ? -1 : 1); return { v: 1, books: Object.fromEntries(live), read: Object.fromEntries(keys.filter(k => o.read[k]).map(k => [k, o.read[k]])), gone: Object.fromEntries(gone) };
   },
   async mine() {
-    await Shelf.load(); const all = Reading.all(), books = {}, read = {}; for (const x of Shelf.items) { books[x.id] = { key: x.key, name: x.name, title: x.title, kind: x.kind, pages: x.pages, drive: x.drive, at: x.at }; if (all[x.key]) read[x.key] = all[x.key]; } return this.clean({ books, read, gone: this.st.gone });
+    await Shelf.load(); const all = Reading.all(), books = {}, read = {}; for (const x of Shelf.in('lib')) { books[x.id] = { key: x.key, name: x.name, title: x.title, kind: x.kind, pages: x.pages, drive: x.drive, at: x.at }; if (all[x.key]) read[x.key] = all[x.key]; } return this.clean({ books, read, gone: this.st.gone });
   },
   async apply(all) {
     const read = Reading.all(), local = Shelf.items, out = [], put = []; for (const [k, r] of Object.entries(all.read)) if (r[2] > (read[k]?.[2] || 0)) { if (read[k] && (read[k][0] !== r[0] || read[k][1] !== r[1])) this.moved.add(k); read[k] = r; } Reading.write(read);
     for (const [id, b] of Object.entries(all.books)) { const same = local.find(x => x.id === id), twin = local.find(x => x.key === b.key && x.id !== id); if (same) { if (b.at > same.at) put.push({ ...same, ...b }); } else if (!twin || twin.away && b.drive) { if (twin) out.push(twin.id); put.push({ id, ...b, size: 0, ...(!b.drive && { away: true }) }); } }
-    for (const x of local) if (!x.size && all.gone[x.key] && !all.books[x.id]) out.push(x.id); // una copia guardada en este dispositivo no se borra desde otro
-    const next = [...local.filter(x => !out.includes(x.id) && !put.some(p => p.id === x.id)), ...put].sort((a, b) => this.seen(b, read) - this.seen(a, read)), keep = put.filter(p => p.size || next.indexOf(p) < Shelf.MAX); await Shelf.run('readwrite', i => { for (const id of out) i.delete(id); for (const p of keep) i.put(p); }); await Shelf.load(); Shelf.draw();
+    for (const x of local) if (!x.size && Shelf.place(x) === 'lib' && all.gone[x.key] && !all.books[x.id]) out.push(x.id); // una copia guardada en este dispositivo no se borra desde otro
+    const next = [...local.filter(x => !out.includes(x.id) && !put.some(p => p.id === x.id)), ...put].filter(x => Shelf.place(x) === 'lib').sort((a, b) => this.seen(b, read) - this.seen(a, read)), keep = put.filter(p => p.size || next.indexOf(p) < Shelf.MAX); await Shelf.run('readwrite', i => { for (const id of out) i.delete(id); for (const p of keep) i.put(p); }); await Shelf.load(); Shelf.draw();
   },
   async call(url, token, opt = {}) { const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...opt.headers }, cache: 'no-store', signal: AbortSignal.timeout?.(12000) }); if (!r.ok) throw Object.assign(Error('Google ' + r.status), { status: r.status }); return r; },
   /* La cuenta que funcionó, para no volver a elegirla. Queda solo en este dispositivo */
@@ -59,7 +59,7 @@ const Sync = {
     return new Promise(res => { const d = el('dialog', {}), y = el('button', { type: 'button', className: 'main', textContent: 'Seguir con Google' }), n = el('button', { type: 'button', textContent: 'Ahora no' }); let out = false; d.append(el('h2', { textContent: 'Las mismas lecturas en iPhone y iPad' }), el('p', { textContent: `OKPDF guardará tu lista y la página de cada libro en tu Google Drive, en el archivo «${this.FILE}». Tus libros no se suben.` }), el('p', { textContent: 'Haz lo mismo en tu otro dispositivo, con la misma cuenta de Google.' }), el('div', { className: 'row end' }, n, y)); document.body.append(d); y.onclick = () => { out = true; d.close(); }; n.onclick = () => d.close(); d.onclose = () => { d.remove(); res(out); }; d.showModal(); });
   },
   draw() {
-    const b = this.box; if (!b) return; const s = this.st, some = Shelf.items.length, busy = !!this.job, late = s.on && !this.token(); some ? $('shelfL').before(b) : $('sOpen').closest('.row').after(b);
+    const b = this.box; if (!b) return; const s = this.st, some = Shelf.in('lib').length, busy = !!this.job, late = s.on && !this.token(); some ? $('shelfL').after(b) : $('sOpen').closest('.row').after(b);
     b.firstChild.textContent = busy ? 'Sincronizando…' : s.on ? 'Sincronizar' : some ? 'Sincronizar con otro dispositivo' : 'Traer mis lecturas de otro dispositivo'; b.firstChild.disabled = busy; b.lastChild.textContent = this.bad || (s.on && s.at ? (late ? 'Última vez: ' : 'Al día: ') + Shelf.when(s.at).replace(/^(Hoy|Ayer)/, x => x.toLowerCase()) : '');
   },
   init() { if (!Drive.ID) return; const go = el('button', { type: 'button', className: 'link', id: 'sSync' }); go.onclick = () => this.ask(); this.box = el('div', { id: 'syncBox' }, go, el('small')); this.draw(); document.addEventListener('visibilitychange', () => this.wake()); }

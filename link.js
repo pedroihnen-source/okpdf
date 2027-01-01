@@ -33,7 +33,7 @@ const Link = {
   },
   fail(why, u) {
     const [t, out] = this.say[why] || this.say.shut, a = out && u && el('a', { href: u.href, target: '_blank', rel: 'noopener noreferrer', textContent: 'Abrir el enlace en el navegador' });
-    this.note.replaceChildren(el('p', { textContent: t }), ...(a ? [el('p', { textContent: 'También puedes bajarlo desde el navegador y abrirlo aquí con Elegir archivos.' }), el('p', {}, a)] : [])); this.note.hidden = false;
+    this.note.replaceChildren(el('p', { textContent: t }), ...(a ? [el('p', { textContent: 'También puedes bajarlo desde el navegador y abrirlo aquí desde tus archivos.' }), el('p', {}, a)] : [])); this.note.hidden = false;
   },
   async run() {
     const u = this.tidy(this.input.value), id = u && this.drive(u); this.note.hidden = true; if (!u) return this.fail('bad');
@@ -45,7 +45,7 @@ const Link = {
   },
   show() { this.note.hidden = true; this.box.showModal(); this.input.focus(); this.input.select(); },
   init() {
-    const b = el('button', { id: 'sLink', className: 'big', type: 'button', textContent: 'Enlace web' }); b.setAttribute('aria-label', 'Abrir desde un enlace web'); ($('sDrive') || $('sOpen')).after(b); b.onclick = () => Home.leave(() => this.show());
+    const b = el('button', { id: 'sLink', className: 'big', type: 'button', textContent: 'Enlace' }); b.append(el('span', { className: 'x', textContent: ' web' })); b.setAttribute('aria-label', 'Abrir desde un enlace web'); ($('sDrive') || $('sOpen')).after(b); b.onclick = () => Home.leave(() => this.show());
     this.input = el('input', { id: 'linkIn', type: 'url', inputMode: 'url', placeholder: 'https://', autocomplete: 'off', spellcheck: false }); this.input.setAttribute('autocapitalize', 'off'); this.input.setAttribute('aria-label', 'Enlace del PDF o ePub'); this.ok = el('button', { className: 'main', textContent: 'Abrir' }); const no = el('button', { type: 'button', textContent: 'Cancelar' }); this.note = el('div', { id: 'linkNo', hidden: true }); this.note.setAttribute('role', 'alert');
     const form = el('form', { noValidate: true }, el('h2', { textContent: 'Abrir desde un enlace' }), el('p', { textContent: 'Pega el enlace de un PDF o ePub publicado en internet.' }), this.input, this.note, el('div', { className: 'row end' }, no, this.ok)); form.onsubmit = e => { e.preventDefault(); if (!this.ok.disabled) this.run(); };
     this.box = el('dialog', { id: 'dLink' }, form); no.onclick = () => this.box.close(); this.box.onclose = () => this.ctl?.abort(); document.body.append(this.box);

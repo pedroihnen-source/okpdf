@@ -42,12 +42,24 @@ const Focus = {
   }
 };
 
+/* Dos secciones en el inicio: Escritorio (trabajar con PDF) y Biblioteca (leer libros). Cada archivo está en una sola, ver Shelf.place */
+const PLACES = {
+  desk: { h1: 'Firma, llena y ordena tus PDF', p: 'Resalta, escribe, une documentos y pásalos a Word.', drop: ' Arrastra tus archivos hasta aquí o ábrelos.', open: 'Abrir PDF', list: 'Documentos recientes' },
+  lib: { h1: 'Tus libros, donde los dejaste', p: 'Lee PDF y ePub a pantalla completa. OKPDF recuerda la página de cada uno.', drop: ' Arrastra tus libros hasta aquí o ábrelos.', open: 'Abrir libro', list: 'Seguir leyendo' }
+};
+
 /* El documento sigue abierto detrás del inicio, con sus cambios: «Seguir con…» vuelve donde estaba */
 const Home = {
+  KEY: 'okpdf-seccion', tab: 'desk', spot: 'desk', // tab: la sección a la vista; spot: la del documento abierto, por si no está en ninguna lista
+  init() { let t = ''; try { t = localStorage.getItem(this.KEY); } catch { /* sin memoria en este navegador */ } this.known = !!PLACES[t]; this.set(this.known ? t : 'desk', false); $('pDesk').onclick = () => this.set('desk'); $('pLib').onclick = () => this.set('lib'); },
+  set(t, keep = true) {
+    const b = document.body, x = PLACES[t], moved = t !== this.tab; this.tab = t; if (keep) { this.known = true; try { localStorage.setItem(this.KEY, t); } catch { /* vale hasta cerrar */ } } b.classList.toggle('lib', t === 'lib'); b.classList.toggle('desk', t !== 'lib'); $('pDesk').setAttribute('aria-pressed', t !== 'lib'); $('pLib').setAttribute('aria-pressed', t === 'lib');
+    if (!b.classList.contains('failed')) { document.querySelector('.sheet h1').textContent = x.h1; document.querySelector('.sheet h1 + p').textContent = x.p + (Touch.on ? '' : x.drop); } $('sOpen').textContent = x.open; $('shelfH').textContent = x.list; if (moved) $('start').scrollTop = 0; Shelf.draw();
+  },
   show() {
     if (!doc.pages.length || !$('busy').hidden) return; Reading.now(); Items.endEdit(); Notes.close(); Finder.close(); Focus.set(false); Items.setTool('select'); Items.dropSelection();
     const v = $('viewer'), org = document.body.classList.contains('organizing'), at = [v.scrollTop, v.scrollLeft], b = $('sBack');
-    document.body.classList.remove('reading', 'organizing'); document.body.classList.add('empty'); $('start').scrollTop = 0;
+    document.body.classList.remove('reading', 'organizing'); document.body.classList.add('empty'); $('start').scrollTop = 0; this.set(Shelf.spot());
     b.textContent = 'Seguir con ' + docName; b.hidden = false; b.onclick = () => { document.body.classList.remove('empty'); setView(org ? 'org' : 'read'); if (!org) { [v.scrollTop, v.scrollLeft] = at; Viewer.track(true); } }; Shelf.draw(); if (!b.hidden) b.focus({ preventScroll: true });
   },
   open: () => doc.pages.length > 0 && !document.body.classList.contains('empty'),

@@ -16,7 +16,7 @@ const Main = {
   }
 };
 addEventListener('DOMContentLoaded', async () => {
-  Touch.init(); Viewer.init(); Items.init(); Signature.init(); Organizer.init(); Finder.init(); Marks.init(); Stamps.init(); Notes.init(); Menu.init(); Ask.init(); Focus.init(); Book.init(); Night.init(); Dict.init();
+  Touch.init(); Viewer.init(); Items.init(); Signature.init(); Organizer.init(); Finder.init(); Marks.init(); Stamps.init(); Notes.init(); Menu.init(); Ask.init(); Focus.init(); Book.init(); Night.init(); Dict.init(); Home.init();
   const ready = Main.ready = Metrics.init();
   const pick = append => { const go = () => Main.choose(append); append ? go() : Home.leave(go); };
   $('bOpen').onclick = $('sOpen').onclick = () => pick(false);
@@ -71,8 +71,9 @@ addEventListener('DOMContentLoaded', async () => {
 
   window.claude?.hot?.snapshot?.(() => ({ open: doc.pages.length > 0 || Book.on }));
   const st = await Store.peek();
-  if (st?.doc?.pages?.length) { const b = $('sBack'); b.textContent = 'Seguir con ' + st.docName; b.onclick = async () => { await ready; Store.restore(); }; }
-  else if (st?.book) { const b = $('sBack'); b.textContent = 'Seguir con ' + st.book; b.onclick = async () => { await ready; Book.restore(); }; }
-  if (st?.dirty) Home.pending = st.docName; await Shelf.init(st); if ((st?.doc?.pages?.length || st?.book) && !Shelf.now()?.live) $('sBack').hidden = Shelf.has(Shelf.session); // en la lista ya está
+  if (st?.doc?.pages?.length) { const b = $('sBack'); b.textContent = 'Seguir con ' + st.docName; b.onclick = async () => { await ready; return Store.restore(); }; }
+  else if (st?.book) { const b = $('sBack'); b.textContent = 'Seguir con ' + st.book; b.onclick = async () => { await ready; return Book.restore(); }; }
+  if (st?.dirty) Home.pending = st.docName; Home.spot = st?.book || st?.lib ? 'lib' : 'desk'; await Shelf.init(st); if (!Home.known) Home.set(Shelf.in('lib').length ? 'lib' : 'desk', false); // quien ya tenía lecturas parte en Biblioteca
+  if ((st?.doc?.pages?.length || st?.book) && !Shelf.now()?.live) $('sBack').hidden = Shelf.has(Shelf.session); // en la lista ya está
   window.claude?.hot?.ready?.(d => { if (d?.open && st) ready.then(() => st.book ? Book.restore() : Store.restore()); });
 });
