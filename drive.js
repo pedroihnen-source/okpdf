@@ -12,18 +12,19 @@ const Drive = {
   },
   go(file, sync) {
     const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''), p = { client_id: this.ID, redirect_uri: location.origin + location.pathname.replace(/index\.html$/, ''), response_type: 'token', scope: 'https://www.googleapis.com/auth/drive.file', state };
-    if (file || sync) { const m = window.Sync?.st.mail; if (m) p.login_hint = m; } else Object.assign(p, { prompt: 'consent', trigger_onepick: 'true', mimetypes: 'application/pdf,application/epub+zip' });
+    // Un iPad puede tener varias cuentas: se elige la primera vez y después se usa la que funcionó
+    const mail = Sync.st.mail, pick = !file && !sync, ask = [!mail && 'select_account', pick && 'consent'].filter(Boolean).join(' '); if (mail) p.login_hint = mail; if (ask) p.prompt = ask; if (pick) Object.assign(p, { trigger_onepick: 'true', mimetypes: 'application/pdf,application/epub+zip' });
     if (!navigator.onLine) return toast('Para usar Google Drive necesitas conexión a internet.'); this.put(localStorage, this.ASK, { state, file, sync, at: Date.now() }); location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams(p));
   },
   async finish() {
     const q = this.back; this.back = null; if (!q) return; const ask = this.get(localStorage, this.ASK); this.put(localStorage, this.ASK);
     try {
       if (ask && q.get('state') !== ask.state) return toast('Google respondió a otro pedido. Prueba otra vez.');
-      if (q.has('error')) return toast(q.get('error') === 'access_denied' ? ask?.sync ? 'No se sincronizó: falta tu permiso en Google.' : 'No se abrió ningún archivo de Google Drive.' : 'Google no dio el permiso. Detalle: ' + q.get('error').slice(0, 80), 9000);
+      if (q.has('error')) Sync.save({ mail: '' }); if (q.has('error')) return toast(q.get('error') === 'access_denied' ? ask?.sync ? 'No se sincronizó: falta tu permiso en Google.' : 'No se abrió ningún archivo de Google Drive.' : 'Google no dio el permiso. Detalle: ' + q.get('error').slice(0, 80), 9000);
       const token = q.get('access_token'), id = (q.get('picked_file_ids') || '').split(',')[0] || ask?.file?.id; if (!id && !ask?.sync) return toast(ask ? 'No elegiste ningún PDF.' : 'Google no volvió a esta ventana. Ábrela otra vez desde tu pantalla de inicio y repite.', 9000);
       // iOS puede volver en una ventana aparte, que no conoce el pedido: se confirma antes de abrir
       if (!ask && !await this.confirm()) return; this.put(localStorage, this.KEY, { token, until: Date.now() + (+q.get('expires_in') || 3000) * 1000 - 60000 });
-      if (ask?.sync) { const ok = await Sync.run(); return toast(ok ? 'Lecturas sincronizadas.' : Sync.bad || 'No se pudo sincronizar.', 6000); } if (Sync.st.on) await Promise.race([Sync.run(), new Promise(r => setTimeout(r, 5000))]); await this.open(id, token);
+      Sync.who(token); if (ask?.sync) { const ok = await Sync.run(); return toast(ok ? 'Lecturas sincronizadas.' : Sync.bad || 'No se pudo sincronizar.', 6000); } if (Sync.st.on) await Promise.race([Sync.run(), new Promise(r => setTimeout(r, 5000))]); await this.open(id, token);
     } finally { Main.picking = false; }
   },
   confirm() {

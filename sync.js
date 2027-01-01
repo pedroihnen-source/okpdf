@@ -26,6 +26,8 @@ const Sync = {
     const next = [...local.filter(x => !out.includes(x.id) && !put.some(p => p.id === x.id)), ...put].sort((a, b) => this.seen(b, read) - this.seen(a, read)), keep = put.filter(p => p.size || next.indexOf(p) < Shelf.MAX); await Shelf.run('readwrite', i => { for (const id of out) i.delete(id); for (const p of keep) i.put(p); }); await Shelf.load(); Shelf.draw();
   },
   async call(url, token, opt = {}) { const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...opt.headers }, cache: 'no-store', signal: AbortSignal.timeout?.(12000) }); if (!r.ok) throw Object.assign(Error('Google ' + r.status), { status: r.status }); return r; },
+  /* La cuenta que funcionó, para no volver a elegirla. Queda solo en este dispositivo */
+  async who(token) { try { const m = (await (await this.call('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', token)).json()).user?.emailAddress; if (m) this.save({ mail: m }); } catch { /* se elegirá de nuevo */ } },
   token() { const k = Drive.get(localStorage, Drive.KEY); return k?.until > Date.now() ? k.token : ''; },
   flush() { Reading.now(); Book.keep(); },
   run() { return this.job ??= this.work().finally(() => { this.job = null; this.draw(); }); },
@@ -37,7 +39,6 @@ const Sync = {
       this.flush(); const all = this.merge(await this.mine(), this.clean(far)), text = JSON.stringify(all); await this.apply(all);
       if (text !== old) { id ||= (await (await this.call(api + '?fields=id', token, { method: 'POST', headers: json, body: JSON.stringify({ name: this.FILE, mimeType: 'application/json', description: 'Lecturas recientes de OKPDF. Si lo borras, se crea de nuevo al sincronizar.' }) })).json()).id; await this.call(this.UP + encodeURIComponent(id) + '?uploadType=media', token, { method: 'PATCH', headers: json, body: text }); }
       this.bad = ''; this.save({ on: true, at: Date.now() });
-      if (!this.st.mail) try { const m = (await (await this.call('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', token)).json()).user?.emailAddress; if (m) this.save({ mail: m }); } catch { /* solo ahorra elegir la cuenta la próxima vez */ }
       return true;
     } catch (e) { console.warn('Sincronizar', e); if (e.status === 401) Drive.put(localStorage, Drive.KEY); this.bad = e.status === 401 ? '' : 'No se pudo sincronizar.' + (e.status ? ' Detalle: ' + e.status : ''); return false; }
   },
