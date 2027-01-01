@@ -8,12 +8,12 @@ const Shelf = {
   has(s) { return !!s?.key && this.items.some(x => x.key === s.key); },
   async load() { this.items = (await this.run('readonly', i => i.getAll())).sort((a, b) => this.seen(b) - this.seen(a)); },
   /* { key, name, title?, kind: 'pdf' | 'epub', bytes?, pages?, drive?: { id, name } } */
-  async add({ key, name, title, kind = 'pdf', bytes, pages, drive }) {
+  async add({ key, name, title, kind = 'pdf', bytes, pages, drive, pdf }) {
     try {
       if (!key || !drive && (!bytes || bytes.length > this.BIG)) return; const id = drive ? 'drive:' + drive.id : key, copy = drive ? null : bytes;
-      await this.load(); const had = this.items.some(x => x.id === id && !x.away), x = { id, key, name, title: title || name.replace(/\.(pdf|epub)$/i, ''), kind, pages, drive, size: copy?.length || 0, at: Date.now() };
+      await this.load(); const old = this.items.find(x => x.id === id), pic = old?.key === key && old.pic, had = this.items.some(x => x.id === id && !x.away), x = { id, key, name, title: title || name.replace(/\.(pdf|epub)$/i, ''), kind, pages, drive, size: copy?.length || 0, at: Date.now(), ...(pic && { pic }) };
       const rest = this.items.filter(o => o.id !== id && !(o.away && o.key === key)), gone = this.items.filter(o => o.id !== id && o.away && o.key === key), out = rest.slice(this.MAX - 1); let sum = x.size; for (const o of rest.slice(0, this.MAX - 1)) { sum += o.size || 0; if (sum > this.ROOM && o.size) out.push(o); } // lo leído hace más tiempo sale primero
-      await this.run('readwrite', (i, f) => { for (const o of [...out, ...gone]) { i.delete(o.id); f.delete(o.id); } i.put(x); if (copy && !had) f.put(copy, id); }); await this.load(); this.draw(); window.Sync?.later();
+      await this.run('readwrite', (i, f) => { for (const o of [...out, ...gone]) { i.delete(o.id); f.delete(o.id); } i.put(x); if (copy && !had) f.put(copy, id); }); await this.load(); this.draw(); window.Sync?.later(); if (!pic && bytes) await this.paint(x, bytes, pdf);
     } catch (e) { console.warn('Lecturas recientes', e); }
   },
   async drop(x, all = true) {
@@ -21,6 +21,28 @@ const Shelf = {
     await this.run('readwrite', (i, f) => { i.delete(x.id); f.delete(x.id); }); await this.load();
     if (!this.now()?.live && this.session?.key === x.key && !this.session.dirty) { await Store.clear(); this.session = null; $('sBack').hidden = true; } else if (this.now()?.key === x.key) $('sBack').hidden = false; this.draw();
   },
+  /* Portada en pequeño: la del ePub, o la primera página del PDF. Se guarda solo la imagen, también en los de Google Drive */
+  WIDE: 180, tried: new Set(), filling: false, soon: 0,
+  async picture(kind, bytes, pdf) {
+    const c = el('canvas'), W = this.WIDE, g = (w, h) => { c.width = W; c.height = Math.max(1, Math.min(W * 2, Math.round(W * h / w))); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); return x; }; let own;
+    try {
+      if (kind === 'epub') {
+        const b = await Epub.cover(await Epub.open(bytes)); if (!b) return ''; const u = URL.createObjectURL(b), n = new Image(); try { n.src = u; await n.decode(); const w = n.naturalWidth || 300, h = n.naturalHeight || 400; if (w < 60 || h < 60) return ''; const x = g(w, h); x.imageSmoothingQuality = 'high'; x.drawImage(n, 0, 0, W, W * h / w); } finally { URL.revokeObjectURL(u); }
+      } else { if (!pdf) { own = await readPdf(bytes); pdf = await own.promise; } const p = await pdf.getPage(1), v = p.getViewport({ scale: 1 }); await p.render({ canvas: c, canvasContext: g(v.width, v.height), viewport: p.getViewport({ scale: W / v.width }) }).promise; }
+      return c.toDataURL('image/jpeg', .82);
+    } finally { own?.destroy(); c.width = c.height = 0; }
+  },
+  async paint(x, bytes, pdf) {
+    if (this.tried.has(x.key)) return; this.tried.add(x.key); let pic; try { pic = await this.picture(x.kind, bytes, pdf); } catch (e) { console.warn('Portada', e); if (pdf) this.tried.delete(x.key); } if (!pic) return;
+    await this.run('readwrite', i => { const q = i.get(x.id); q.onsuccess = () => { if (q.result?.key === x.key) i.put({ ...q.result, pic }); }; }); const o = this.items.find(o => o.id === x.id); if (o?.key === x.key) o.pic = pic; if (!document.querySelector('#shelfL .sure')) this.draw();
+  },
+  /* Los que ya estaban en la lista reciben su portada de a uno, mientras se está en el inicio */
+  fill() {
+    if (this.filling || !this.todo()) return; clearTimeout(this.soon); this.soon = setTimeout(async () => {
+      if (this.filling) return; this.filling = true; try { await Main.ready; for (let x; document.body.classList.contains('empty') && $('busy').hidden && !document.hidden && (x = this.todo());) { const b = await this.run('readonly', (i, f) => f.get(x.id)); if (b) await this.paint(x, b); this.tried.add(x.key); await new Promise(r => setTimeout(r, 120)); } } catch (e) { console.warn('Portadas', e); } this.filling = false;
+    }, 700);
+  },
+  todo() { return this.items.find(x => !x.pic && x.size && x.size < 6e7 && !this.tried.has(x.key)); },
   /* Documento abierto detrás del inicio, o el que quedó de la última vez */
   now() { if (Book.book) return { key: Book.key, dirty: false, live: true }; const s = new Set(doc.pages.map(p => p.src)); if (s.size) return { key: s.size === 1 ? sources.get([...s][0])?.key : '', dirty: current !== clean, live: true }; return this.session; },
   async go(x) {
@@ -37,10 +59,10 @@ const Shelf = {
     const box = $('shelf'), s = this.now(), all = Reading.all(); box.hidden = !this.items.length; document.body.classList.toggle('shelved', !!this.items.length); if (this.has(s)) $('sBack').hidden = true;
     $('shelfL').replaceChildren(...this.items.slice().sort((a, b) => this.seen(b) - this.seen(a)).map(x => {
       const m = all[x.key], part = m?.[3] ?? (x.pages ? ((m?.[0] || 0) + 1) / x.pages : 0), pct = Math.round(Math.min(1, part) * 100), edited = s?.key === x.key && s.dirty;
-      const go = el('button', { type: 'button', className: 'go' }, el('span', { className: 'kind', textContent: x.kind === 'epub' ? 'ePub' : 'PDF' }), el('b', { textContent: x.title }), el('small', { textContent: [x.key === x.id && x.drive ? 'Sin leer' : x.kind === 'pdf' && x.pages ? `Página ${(m?.[0] || 0) + 1} de ${x.pages}` : pct + '%', this.when(this.seen(x)), x.drive && 'Google Drive', x.away && 'en otro dispositivo', edited && 'con cambios sin guardar'].filter(Boolean).join(' · ') }), el('i')); go.lastChild.style.setProperty('--p', pct + '%');
+      const go = el('button', { type: 'button', className: 'go' }, x.pic ? el('span', { className: 'kind pic' }, el('img', { src: x.pic, alt: '' })) : el('span', { className: 'kind', textContent: x.kind === 'epub' ? 'ePub' : 'PDF' }), el('b', { textContent: x.title }), el('small', { textContent: [x.key === x.id && x.drive ? 'Sin leer' : x.kind === 'pdf' && x.pages ? `Página ${(m?.[0] || 0) + 1} de ${x.pages}` : pct + '%', this.when(this.seen(x)), x.drive && 'Google Drive', x.away && 'en otro dispositivo', edited && 'con cambios sin guardar'].filter(Boolean).join(' · ') }), el('i')); go.lastChild.style.setProperty('--p', pct + '%');
       const no = el('button', { type: 'button', className: 'no', title: 'Quitar de la lista' }, icon('x')); no.setAttribute('aria-label', 'Quitar ' + x.title + ' de la lista'); let t;
       no.onclick = () => { if (!t) { no.replaceChildren('Quitar'); no.classList.add('sure'); t = setTimeout(() => this.draw(), 4000); return; } clearTimeout(t); this.drop(x); }; go.onclick = () => this.go(x); return el('li', {}, go, no);
-    })); window.Sync?.draw();
+    })); window.Sync?.draw(); this.fill();
   },
   async init(st) {
     try {

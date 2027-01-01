@@ -274,4 +274,7 @@ body.booking #kBar{color-scheme:dark;flex:none;background:var(--night);color:#f3
 /* Abrir desde un enlace */
 #dLink input{margin-top:10px}#linkNo{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--field);line-height:1.45}#linkNo p{margin:0}#linkNo p+p{margin-top:8px}#linkNo a{color:var(--text);font-weight:600}
 @media(max-width:480px){.sheet .row :is(#sDrive,#sLink){flex:1 1 40%;width:auto;padding:0 12px}}
+
+/* Portadas */
+#shelf .kind.pic,#shelf li:first-child .kind.pic{height:auto;background:none;box-shadow:none;padding:0;place-items:center}#shelf .pic img{display:block;width:100%;height:auto;max-height:62px;object-fit:cover;object-position:top;border-radius:4px;box-shadow:0 0 0 1px #ffffff1f}#shelf li:first-child .pic img{max-height:82px;border-radius:5px}
 .howto{margin:0;background:#13151c;border-radius:18px;padding:14px 18px;font-size:15px;line-height:1.45;color:#c9ccd8}.howto b{color:#fff}dialog.ready p{overflow-wrap:anywhere}

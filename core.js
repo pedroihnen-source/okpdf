@@ -125,7 +125,7 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
       const isImg = (bytes[0] === 0x89 && bytes[1] === 0x50) || (bytes[0] === 0xff && bytes[1] === 0xd8) || /^ftyp(hei|mif)/.test(String.fromCharCode(...bytes.subarray(4, 11)));
       if (!isImg && !new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF')) throw Object.assign(Error('otro formato'), { other: true });
       if (isImg) bytes = await imageToPdf(bytes);
-      const key = known || Reading.print(bytes), src = await addSource(f.name, bytes); src.key = key; book = isImg || src.password ? null : { key, name: f.name, bytes, pages: src.meta.length, drive }; await Reedit.unpack(src); fresh.push(src);
+      const key = known || Reading.print(bytes), src = await addSource(f.name, bytes); src.key = key; book = isImg || src.password ? null : { key, name: f.name, bytes, pages: src.meta.length, drive, pdf: src.pdf }; await Reedit.unpack(src); fresh.push(src);
     } catch (e) { if (!e.cancelled) { console.warn(e); failed.push(f.name); why ??= f.unread || e.empty ? 'unread' : e; } }
   }
   busy();

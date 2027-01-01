@@ -51,9 +51,15 @@ const Epub = {
     const spine = this.tag(d, 'itemref').map(r => ({ ...items.get(r.getAttribute('idref')), skip: r.getAttribute('linear') === 'no', fixed: /layout-reflowable/.test(r.getAttribute('properties') || '') ? false : fixed || /layout-pre-paginated/.test(r.getAttribute('properties') || '') })).filter(s => s.file && zip.has(s.file));
     if (!spine.length) throw Error('no trae capítulos'); if (spine.every(s => s.skip)) for (const s of spine) s.skip = false;
     for (const s of spine) s.size = s.skip ? 0 : zip.size(s.file) || 1;
-    const book = { zip, spine, title: first('title'), lang: first('language'), total: spine.reduce((n, s) => n + s.size, 0), toc: [] };
+    // Portada: la marcada como tal (ePub 3), la del índice antiguo, o la primera imagen del primer capítulo
+    const pic = i => i && /^image\//.test(i.type) && zip.has(i.file) && i.file, meta = this.tag(d, 'meta').find(m => m.getAttribute('name') === 'cover')?.getAttribute('content');
+    const book = { cover: pic([...items.values()].find(i => /(^|\s)cover-image(\s|$)/.test(i.props))) || pic(items.get(meta)) || '', zip, spine, title: first('title'), lang: first('language'), total: spine.reduce((n, s) => n + s.size, 0), toc: [] };
     try { book.toc = await this.toc(zip, [...items.values()], items.get(sp?.getAttribute('toc'))); } catch (e) { console.warn('índice', e); }
     return book;
+  },
+  async cover(book) {
+    let f = book.cover; if (!f) for (const s of book.spine.slice(0, 2)) { const m = /<(?:img|image)\b[^>]*?\b(?:src|xlink:href|href)\s*=\s*["']([^"']+)/i.exec(await book.zip.text(s.file)), p = m && this.path(s.file, m[1].replace(/&amp;/g, '&')); if (p && book.zip.has(p.file)) { f = p.file; break; } }
+    return f ? new Blob([await book.zip.bytes(f)], { type: this.TYPES[f.split('.').pop().toLowerCase()] || 'image/jpeg' }) : null;
   },
   async toc(zip, items, ncx) {
     const out = [], put = (name, file, href, depth) => { const p = href && this.path(file, href); name = name.replace(/\s+/g, ' ').trim(); if (name) out.push({ name, depth, ...p }); };
