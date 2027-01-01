@@ -8,9 +8,9 @@ const Night = {
   },
   set(on) {
     const changed = on !== this.on; this.on = on; document.documentElement.classList.toggle('night', on); try { localStorage.setItem(this.KEY, on ? '1' : '0'); } catch { /* sigue hasta cerrar */ }
-    const name = on ? 'Vista de día' : 'Vista nocturna'; for (const id of ['bNight', 'fNight']) { $(id).title = name; $(id).setAttribute('aria-label', name); $(id).querySelector('use').setAttribute('href', on ? '#i-sun' : '#i-moon'); }
+    const name = on ? 'Vista de día' : 'Vista nocturna'; for (const id of ['bNight', 'fNight', 'kNight']) { $(id).title = name; $(id).setAttribute('aria-label', name); $(id).querySelector('use').setAttribute('href', on ? '#i-sun' : '#i-moon'); }
     $('mNight').querySelector('use').setAttribute('href', on ? '#i-sun' : '#i-moon'); $('mNight').querySelector('span').firstChild.data = name; $('mNight').querySelector('small').textContent = on ? 'Hoja blanca, como es el PDF' : 'Hoja oscura, letra clara';
-    if (changed) for (const w of Viewer.views.values()) { w.photos?.remove(); w.photos = null; if (on && w.on) w.render(); }
+    Book.night(); if (changed) for (const w of Viewer.views.values()) { w.photos?.remove(); w.photos = null; if (on && w.on) w.render(); }
   },
   /* quads: esquinas de cada imagen de la hoja, de 0 a 1 [arriba-izq, abajo-izq, arriba-der] */
   photos(c, quads) {

@@ -121,6 +121,7 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
     busy('Abriendo ' + f.name); await tick();
     try {
       if (f.unread) throw f.unread; let bytes = new Uint8Array(await f.arrayBuffer()); if (!bytes.length) throw Object.assign(Error('vacío'), { empty: true });
+      if (Epub.is(bytes)) { if (append || files.length > 1) throw Object.assign(Error('libro'), { book: true }); Store.url = url; await Book.open(f.name, bytes, undefined, !drive, drive).then(() => { if (Store.drive = drive) Store.clear(); }, e => { throw Object.assign(e, { epub: true }); }); busy(); return true; }
       const isImg = (bytes[0] === 0x89 && bytes[1] === 0x50) || (bytes[0] === 0xff && bytes[1] === 0xd8) || /^ftyp(hei|mif)/.test(String.fromCharCode(...bytes.subarray(4, 11)));
       if (!isImg && !new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF')) throw Object.assign(Error('otro formato'), { other: true });
       if (isImg) bytes = await imageToPdf(bytes);
@@ -128,7 +129,7 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
     } catch (e) { if (!e.cancelled) { console.warn(e); failed.push(f.name); why ??= f.unread || e.empty ? 'unread' : e; } }
   }
   busy();
-  if (failed.length) toast('No pude abrir ' + failed.join(', ') + '. ' + (why === 'unread' ? 'El archivo llegó vacío.' + (Touch.ios ? ' Si está en iCloud, mantenlo presionado en Archivos, toca Descargar ahora y prueba otra vez. ' + Main.drive() : '') : why.other ? 'No es un PDF ni una imagen.' : `Puede estar dañado. Detalle: ${String(why.message || why.name).slice(0, 120)}`), 12000);
+  if (failed.length) toast('No pude abrir ' + failed.join(', ') + '. ' + (why === 'unread' ? 'El archivo llegó vacío.' + (Touch.ios ? ' Si está en iCloud, mantenlo presionado en Archivos, toca Descargar ahora y prueba otra vez. ' + Main.drive() : '') : why.book ? 'Un libro ePub se abre solo: no se puede unir con otros archivos.' : why.epub ? Book.why(why) : why.other ? 'No es un PDF, una imagen ni un libro ePub.' : `Puede estar dañado. Detalle: ${String(why.message || why.name).slice(0, 120)}`), 12000);
   if (!fresh.length) return;
   if (append || fresh.length > 1) for (const s of fresh) for (const it of (s.items || []).flat()) delete it?.grp;
   const pages = fresh.flatMap(pagesOf);
@@ -144,7 +145,7 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
   Store.saveState(); return true;
 }
 async function start(pages, name, forms = {}, marks = {}) {
-  Focus.set(false); doc = { pages, forms, ...marks }; past = []; future = []; current = snap(); clean = current;
+  Book.close(); Focus.set(false); doc = { pages, forms, ...marks }; past = []; future = []; current = snap(); clean = current;
   docName = name; $('fname').value = name;
   document.body.classList.remove('empty'); setView('read'); $('toast').classList.remove('on');
   Items.dropSelection(); Items.setTool('select'); Viewer.reset(); Organizer.reset(); afterChange();

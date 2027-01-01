@@ -2,6 +2,7 @@
    página: ni el nombre ni el texto del archivo. Queda en este dispositivo. */
 const Reading = {
   KEY: 'okpdf-lectura', MAX: 400, t: 0,
+  /* Cada registro: [página, altura, fecha]. En los ePub: [capítulo, letra dentro del capítulo, fecha, avance de 0 a 1] */
   /* Huella rápida: largo, comienzo, final y una muestra pareja del resto */
   print(b) {
     let h = 0xdeadbeef ^ b.length, g = 0x41c6ce57 ^ b.length; const eat = x => { h = Math.imul(h ^ x, 2654435761); g = Math.imul(g ^ x, 1597334677); h ^= h >>> 15; g ^= g >>> 13; }, n = b.length, edge = 65536, step = Math.max(1, Math.floor(n / 200000));
@@ -9,8 +10,8 @@ const Reading = {
     return n.toString(36) + '-' + (h >>> 0).toString(36) + (g >>> 0).toString(36);
   },
   all() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch { return {}; } },
-  put(key, i, y) {
-    const m = this.all(); m[key] = [i, Math.round(y * 1000) / 1000, Date.now()]; const k = Object.keys(m); if (k.length > this.MAX) { k.sort((a, b) => m[a][2] - m[b][2]); for (const x of k.slice(0, k.length - this.MAX)) delete m[x]; }
+  put(key, i, y, part) {
+    const m = this.all(); m[key] = [i, Math.round(y * 1000) / 1000, Date.now()]; if (part !== undefined) m[key].push(Math.round(part * 1000) / 1000); const k = Object.keys(m); if (k.length > this.MAX) { k.sort((a, b) => m[a][2] - m[b][2]); for (const x of k.slice(0, k.length - this.MAX)) delete m[x]; }
     try { localStorage.setItem(this.KEY, JSON.stringify(m)); } catch { /* este navegador no deja guardar */ }
   },
   at() { const v = $('viewer'), p = doc.pages[Viewer.cur], w = p && Viewer.views.get(p.id); if (!w || !v.clientHeight) return null; const r = w.el.getBoundingClientRect(); return { p, y: Math.max(0, Math.min(.98, (v.getBoundingClientRect().top + 12 - r.top) / r.height)) }; },

@@ -231,4 +231,17 @@ dialog{margin-bottom:0;border-radius:28px 28px 0 0;width:100%;max-width:100%;pad
 .night #thumbs .ph{filter:brightness(.72)}
 #fNight{min-width:48px;justify-content:center}
 @media(max-width:480px){#bNight{display:none}} /* en un teléfono no cabe: está en Más y en Leer */
+/* Libros ePub (epub.js): la hoja ocupa todo y la franja de abajo nunca la tapa */
+#book,#kBar{display:none}body.booking #book{display:block;flex:1;position:relative;background:#fff;color:#16171c}.night body.booking #book{background:#1f1f1f;color:#e2e2e2}
+body.booking :is(.doc,#top,#start,#hint){display:none!important}body.booking{background:var(--night);padding-top:env(safe-area-inset-top)}body.booking main::before{display:none}
+#kView{position:absolute;inset:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);outline:none;overflow:hidden}
+body.booking #kBar{color-scheme:dark;flex:none;background:var(--night);color:#f3f3f6;display:flex;align-items:center;gap:2px;padding:3px max(8px,env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));position:relative;z-index:20}
+#kBar button{min-width:44px;justify-content:center;border-radius:99px;padding:0 10px}#kBar button:where(.mouse *):hover:not(:disabled){background:#ffffff1f}#kAa svg{width:24px;height:24px}
+#kWhere{display:grid;justify-items:center;line-height:1.15;min-width:72px;font-variant-numeric:tabular-nums;white-space:nowrap}#kWhere b{font-weight:650;font-size:14px}#kOf{color:#a9abb6;font-size:12px}
+#kList{position:absolute;inset:8px auto 8px 8px;z-index:21;width:min(360px,calc(100vw - 16px));background:var(--panel);color:var(--ink);border-radius:24px;box-shadow:var(--high);display:flex;flex-direction:column;overflow:hidden;animation:pop .16s ease-out}
+.kHead{display:flex;align-items:center;gap:8px;padding:10px 8px 6px 20px}.kHead b{flex:1;font-size:17px;line-height:1.25;max-height:2.5em;overflow:hidden}.kHead button{padding:0 12px}
+#kItems{overscroll-behavior:contain}#kItems button{font-size:15px;min-height:44px}#kItems button:where(.mouse *):hover{background:var(--field)}#kItems [aria-current=true]{background:var(--pick);color:var(--text);font-weight:700}
+#kMenu{right:max(8px,env(safe-area-inset-right));bottom:calc(58px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 16px));gap:8px;padding:12px;transform-origin:100% 100%}#kMenu .tabs{margin:0}#kMenu .tabs button{justify-content:center;text-align:center;min-height:42px;font-size:14px;border-radius:12px}
+.kSize{display:flex;align-items:center;justify-content:space-between;gap:10px}.kSize button{width:84px;justify-content:center!important;background:var(--field)}.kSize output{font-weight:650;font-variant-numeric:tabular-nums}
+.touch body.booking #toast{bottom:calc(72px + env(safe-area-inset-bottom))}@media(max-width:480px){.touch #kBar :is(#kPrev,#kNext),#kBack span{display:none}}
 .howto{margin:0;background:#ffffff14;border-radius:18px;padding:14px 18px;font-size:15px;line-height:1.45;color:#c9ccd8}.howto b{color:#fff}dialog.ready p{overflow-wrap:anywhere}

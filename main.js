@@ -16,7 +16,7 @@ const Main = {
   }
 };
 addEventListener('DOMContentLoaded', async () => {
-  Touch.init(); Viewer.init(); Items.init(); Signature.init(); Organizer.init(); Finder.init(); Marks.init(); Stamps.init(); Notes.init(); Menu.init(); Ask.init(); Focus.init(); Night.init();
+  Touch.init(); Viewer.init(); Items.init(); Signature.init(); Organizer.init(); Finder.init(); Marks.init(); Stamps.init(); Notes.init(); Menu.init(); Ask.init(); Focus.init(); Book.init(); Night.init();
   const ready = Main.ready = Metrics.init();
   const pick = append => { const go = () => Main.choose(append); append ? go() : Home.leave(go); };
   $('bOpen').onclick = $('sOpen').onclick = () => pick(false);
@@ -70,8 +70,9 @@ addEventListener('DOMContentLoaded', async () => {
     const c = el('canvas', { width: 512, height: 512 }); c.getContext('2d').drawImage(im, 50, 50, 412, 412); await d.app.dock.setIcon(c.toDataURL('image/png'));
   }).catch(e => console.warn('icono', e));
 
-  window.claude?.hot?.snapshot?.(() => ({ open: doc.pages.length > 0 }));
+  window.claude?.hot?.snapshot?.(() => ({ open: doc.pages.length > 0 || Book.on }));
   const st = await Store.peek();
   if (st?.doc?.pages?.length) { const b = $('sBack'); b.textContent = 'Seguir con ' + st.docName; b.hidden = false; b.onclick = async () => { await ready; Store.restore(); }; }
-  window.claude?.hot?.ready?.(d => { if (d?.open && st) ready.then(() => Store.restore()); });
+  else if (st?.book) { const b = $('sBack'); b.textContent = 'Seguir con ' + st.book; b.hidden = false; b.onclick = async () => { await ready; Book.restore(); }; }
+  window.claude?.hot?.ready?.(d => { if (d?.open && st) ready.then(() => st.book ? Book.restore() : Store.restore()); });
 });

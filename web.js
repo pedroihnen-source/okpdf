@@ -27,8 +27,8 @@
   addEventListener('DOMContentLoaded', () => {
     if (Touch.on) {
       if (can(new File(['%PDF-'], 'a.pdf', { type: 'application/pdf' }))) $('bShare').onclick = e => { e.stopPropagation(); $('more').hidden = true; Share.send('any'); };
-      document.querySelector('.sheet h1 + p').textContent = 'Lee, resalta, escribe, firma, llena formularios y ordena páginas.';
-      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor. Versión 1.13.0.`;
+      document.querySelector('.sheet h1 + p').textContent = 'Lee, resalta, escribe, firma, llena formularios y ordena páginas. También abre libros ePub.';
+      document.querySelector('.sheet .fine').textContent = `Tus archivos se procesan en este ${ios ? /iPhone/.test(navigator.platform) ? 'iPhone' : 'iPad' : 'dispositivo'}: no se suben a ningún servidor. Versión 1.14.0.`;
       $('sBack').className = 'big';
     }
     if (ios && !installed) $('sBack').after(el('p', { className: 'howto' }, el('b', { textContent: 'Instálala en la pantalla de inicio' }), el('br'), 'En Safari, toca Compartir (puede estar dentro del botón ···) y luego Agregar a inicio.'));
@@ -39,7 +39,7 @@
 
   /* Sin conexión. Una versión nueva entra sola si no hay un documento abierto; si lo hay, queda para la próxima vez. */
   if ('serviceWorker' in navigator) {
-    let ours = false; const idle = () => !doc.pages.length && $('busy').hidden && !Main.picking, apply = w => { if (idle()) { ours = true; w.postMessage('activar'); } };
+    let ours = false; const idle = () => !doc.pages.length && !Book.on && $('busy').hidden && !Main.picking, apply = w => { if (idle()) { ours = true; w.postMessage('activar'); } };
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (ours && idle()) location.reload(); });
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
       if (r.waiting && navigator.serviceWorker.controller) apply(r.waiting);

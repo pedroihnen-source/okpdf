@@ -12,7 +12,7 @@ const Drive = {
   },
   go(file) {
     const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''), p = { client_id: this.ID, redirect_uri: location.origin + location.pathname.replace(/index\.html$/, ''), response_type: 'token', scope: 'https://www.googleapis.com/auth/drive.file', state };
-    if (!file) Object.assign(p, { prompt: 'consent', trigger_onepick: 'true', mimetypes: 'application/pdf' });
+    if (!file) Object.assign(p, { prompt: 'consent', trigger_onepick: 'true', mimetypes: 'application/pdf,application/epub+zip' });
     if (!navigator.onLine) return toast('Para abrir un PDF de Google Drive necesitas conexión a internet.'); this.put(localStorage, this.ASK, { state, file, at: Date.now() }); location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams(p));
   },
   async finish() {
@@ -32,7 +32,7 @@ const Drive = {
     const call = async tail => { const r = await fetch(this.API + encodeURIComponent(id) + tail, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' }); if (!r.ok) throw Object.assign(Error('Google ' + r.status), { status: r.status }); return r; }; let f;
     try {
       busy('Abriendo desde Google Drive'); const m = await (await call('?fields=name,size&supportsAllDrives=true')).json(), r = await call('?alt=media&supportsAllDrives=true'), parts = []; let n = 0, shown = 0;
-      for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; if (+m.size && n - shown > m.size / 50) { shown = n; busy('Abriendo ' + m.name, n, +m.size); } } f = new File(parts, m.name, { type: 'application/pdf' });
+      for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; if (+m.size && n - shown > m.size / 50) { shown = n; busy('Abriendo ' + m.name, n, +m.size); } } f = new File(parts, m.name);
     } catch (e) {
       console.warn('Drive', e); if (e.status === 401) this.put(sessionStorage, this.KEY);
       return toast(e.status === 401 ? 'El permiso de Google venció. Prueba otra vez.' : e.status === 403 || e.status === 404 ? 'Google Drive no dejó leer ese archivo. Elígelo de nuevo con Abrir desde Google Drive. Detalle: ' + e.status : 'No pude traer el PDF de Google Drive. Revisa la conexión y prueba otra vez.', 10000);
@@ -41,10 +41,10 @@ const Drive = {
   },
   async init() {
     if (!this.ID) return; const b = el('button', { id: 'sDrive', className: 'big', type: 'button', textContent: 'Abrir desde Google Drive' }); $('sOpen').after(b); b.onclick = () => Home.leave(() => this.go());
-    const back = !!this.back; await this.finish(); if (back && doc.pages.length) return;
+    const back = !!this.back; await this.finish(); if (back && (doc.pages.length || Book.on)) return;
     // «Seguir con…»: del último PDF de Drive solo se recuerda cuál era; se vuelve a pedir a Google
-    const last = this.get(localStorage, this.LAST), st = await Store.peek(); if (!last?.id || st?.doc?.pages?.length || doc.pages.length) return;
-    const s = $('sBack'); s.textContent = `Seguir con ${last.name.replace(/\.pdf$/i, '')} (Google Drive)`; s.hidden = false; s.onclick = () => { const k = this.get(sessionStorage, this.KEY); k && k.until > Date.now() ? this.open(last.id, k.token) : this.go(last); };
+    const last = this.get(localStorage, this.LAST), st = await Store.peek(); if (!last?.id || st?.doc?.pages?.length || st?.book || doc.pages.length || Book.on) return;
+    const s = $('sBack'); s.textContent = `Seguir con ${last.name.replace(/\.(pdf|epub)$/i, '')} (Google Drive)`; s.hidden = false; s.onclick = () => { const k = this.get(sessionStorage, this.KEY); k && k.until > Date.now() ? this.open(last.id, k.token) : this.go(last); };
   }
 };
 Drive.take(); addEventListener('DOMContentLoaded', () => Drive.init());
