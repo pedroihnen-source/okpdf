@@ -4,7 +4,15 @@ const Main = {
   choose(append) {
     this.append = append; this.picking = true; const n = $('fileIn');
     // iPhone y iPad: sin filtro, para que ningún PDF salga en gris, y de a uno, para que tocarlo baste para abrirlo. Al agregar páginas se pueden elegir varios.
-    if (Touch.ios) { n.removeAttribute('accept'); n.multiple = append; } n.click();
+    if (Touch.ios) { n.removeAttribute('accept'); n.multiple = append; } this.mark(true); n.click();
+  },
+  /* iOS puede no entregar el archivo de otra app (Google Drive) o cerrar OKPDF con el selector abierto: que nunca quede en silencio */
+  drive: () => $('sDrive') ? 'Si es de Google Drive, usa el botón Abrir desde Google Drive.' : 'iOS no siempre entrega los archivos de Google Drive.',
+  mark(on) { if (Touch.ios) try { on ? localStorage.setItem('okpdf-eligiendo', Date.now()) : localStorage.removeItem('okpdf-eligiendo'); } catch { /* sin memoria en este navegador */ } },
+  lost() { let t = 0; try { t = +localStorage.getItem('okpdf-eligiendo'); } catch { /* igual */ } this.mark(false); if (t && Date.now() - t < 6e5) toast('El iPhone o iPad reinició OKPDF mientras elegías el archivo. Prueba otra vez. ' + this.drive(), 16000); },
+  /* Un archivo que recién se descarga puede fallar en la primera lectura */
+  async read(f) {
+    for (let k = 0, why; ; k++) { try { const b = await f.arrayBuffer(); if (b.byteLength || !Touch.ios || k > 2) return b; } catch (e) { why = e; if (!Touch.ios || k > 2) throw why; } await new Promise(r => setTimeout(r, 400 * 2 ** k)); }
   }
 };
 addEventListener('DOMContentLoaded', async () => {
@@ -14,11 +22,11 @@ addEventListener('DOMContentLoaded', async () => {
   $('bOpen').onclick = $('sOpen').onclick = () => pick(false);
   $('fileIn').onchange = async e => {
     // Se lee todo antes de vaciar el campo: en iOS el archivo elegido es una copia temporal
-    const n = e.target, list = [...n.files]; busy(list.length > 1 ? 'Leyendo archivos' : 'Leyendo ' + (list[0]?.name || 'el archivo'));
-    const f = await Promise.all(list.map(async x => { try { return new File([await x.arrayBuffer()], x.name, { type: x.type }); } catch (err) { console.warn(err); return Object.assign(new File([], x.name), { unread: err }); } }));
+    const n = e.target, list = [...n.files]; Main.mark(false); if (!list.length) { Main.picking = false; return toast('No llegó ningún archivo. ' + Main.drive(), 16000); } busy(list.length > 1 ? 'Leyendo archivos' : 'Leyendo ' + (list[0]?.name || 'el archivo'));
+    const f = await Promise.all(list.map(async x => { try { return new File([await Main.read(x)], x.name, { type: x.type }); } catch (err) { console.warn(err); return Object.assign(new File([], x.name), { unread: err }); } }));
     n.value = ''; try { await ready; } finally { busy(); } try { await openFiles(f, { append: Main.append }); } finally { Main.picking = false; }
   };
-  $('fileIn').addEventListener('cancel', () => { Main.picking = false; });
+  $('fileIn').addEventListener('cancel', () => { Main.picking = false; Main.mark(false); if (Touch.ios) toast('No llegó ningún archivo. ' + Main.drive(), 8000); }); if (Touch.ios) Main.lost();
   $('sDemo').onclick = () => Home.leave(async () => { await ready; openFiles([new File([await samplePdf()], 'Ejemplo OKPDF.pdf')]); });
   $('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bSave').onclick = () => save(); $('bWord').onclick = saveWord;
   $('bRead').onclick = () => setView('read'); $('bOrg').onclick = () => setView('org');

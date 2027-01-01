@@ -199,7 +199,7 @@ async function save({ copy = false, ...opts } = {}) {
   const state = (Items.endEdit(), current), pw = 'password' in opts ? opts.password : oldPassword(), gone = doc.pages.reduce((n, p) => n + p.items.filter(i => i.t === 'redact').length, 0);
   const bytes = await guarded('Preparando tu PDF', () => buildPdf(doc.pages, { ...opts, password: pw })); if (!bytes) return;
   const tail = opts.dpi ? ' liviano' : ' editado', how = await deliver(docName + (docName.endsWith(tail) ? '' : tail) + '.pdf', bytes, { main: !copy }); if (!how) return; Reading.saved(bytes);
-  clean = state; const was = [...new Set(doc.pages.map(p => p.src))].reduce((n, s) => n + sources.get(s).bytes.length, 0);
+  clean = state; Store.saveState(); const was = [...new Set(doc.pages.map(p => p.src))].reduce((n, s) => n + sources.get(s).bytes.length, 0);
   toast([opts.dpi ? (bytes.length < was * .95 ? `PDF guardado: pesaba ${sizeOf(was)} y quedó en ${sizeOf(bytes.length)}.` : `PDF guardado (${sizeOf(bytes.length)}). Ya venía liviano: no había mucho que reducir.`) : 'PDF guardado.', pw && 'Pide contraseña para abrirse.', gone && (gone === 1 ? 'La zona tachada se eliminó de verdad en ese archivo.' : `Las ${gone} zonas tachadas se eliminaron de verdad en ese archivo.`), how !== 'over' && 'El original no se modificó.'].filter(Boolean).join(' '), gone || opts.dpi ? 8000 : 4200);
 }
 function saveOptions() {

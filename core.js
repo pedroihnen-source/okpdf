@@ -114,7 +114,7 @@ async function imageToPdf(bytes) {
   out.addPage([W, H]).drawImage(png ? await out.embedPng(data) : await out.embedJpg(data), { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
   return out.save();
 }
-async function openFiles(files, { append = false, at = doc.pages.length, url = '' } = {}) {
+async function openFiles(files, { append = false, at = doc.pages.length, url = '', drive = null } = {}) {
   files = [...files]; if (!files.length) return;
   const fresh = [], failed = []; let why;
   for (const f of files) {
@@ -128,7 +128,7 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
     } catch (e) { if (!e.cancelled) { console.warn(e); failed.push(f.name); why ??= f.unread || e.empty ? 'unread' : e; } }
   }
   busy();
-  if (failed.length) toast('No pude abrir ' + failed.join(', ') + '. ' + (why === 'unread' ? 'El archivo llegó vacío.' + (Touch.ios ? ' Si está en iCloud, mantenlo presionado en Archivos, toca Descargar ahora y prueba otra vez.' : '') : why.other ? 'No es un PDF ni una imagen.' : `Puede estar dañado. Detalle: ${String(why.message || why.name).slice(0, 120)}`), 12000);
+  if (failed.length) toast('No pude abrir ' + failed.join(', ') + '. ' + (why === 'unread' ? 'El archivo llegó vacío.' + (Touch.ios ? ' Si está en iCloud, mantenlo presionado en Archivos, toca Descargar ahora y prueba otra vez. ' + Main.drive() : '') : why.other ? 'No es un PDF ni una imagen.' : `Puede estar dañado. Detalle: ${String(why.message || why.name).slice(0, 120)}`), 12000);
   if (!fresh.length) return;
   if (append || fresh.length > 1) for (const s of fresh) for (const it of (s.items || []).flat()) delete it?.grp;
   const pages = fresh.flatMap(pagesOf);
@@ -136,7 +136,7 @@ async function openFiles(files, { append = false, at = doc.pages.length, url = '
     doc.pages.splice(at, 0, ...pages); Viewer.sync(); Organizer.sync(); commit();
     toast(pages.length === 1 ? 'Se agregó 1 página' : 'Se agregaron ' + pages.length + ' páginas');
   } else {
-    Store.url = url; Reading.now(); const was = fresh.length === 1 && Reading.find(fresh[0]);
+    Store.url = url; Store.drive = drive; Reading.now(); const was = fresh.length === 1 && Reading.find(fresh[0]);
     const keep = new Set(fresh.map(s => s.id));
     for (const [id, s] of sources) if (!keep.has(id)) { s.pdf.loadingTask.destroy(); sources.delete(id); }
     await start(pages, fresh[0].name.replace(/\.[a-z]+$/i, '') + (fresh.length > 1 ? ' unido' : ''), {}, fresh.length === 1 ? fresh[0].marks : {}); if (was) Reading.back(fresh[0], was); Ocr.check();
@@ -166,11 +166,12 @@ const Store = {
   // Un PDF con contraseña no se guarda: quedaría copia de un archivo que alguien quiso proteger
   allowed: () => ![...sources.values()].some(s => s.password),
   // Cada pestaña es dueña de lo que escribe: si la copia es de otra pestaña, se reemplaza entera
-  sid: crypto.randomUUID?.() || uid(), written: new Set(), url: '',
+  sid: crypto.randomUUID?.() || uid(), written: new Set(), url: '', drive: null,
+  // Sin copia: un PDF de un sitio web que no se ha modificado, o uno de Google Drive sin cambios por guardar (y se borra la que hubiera)
+  skip() { if (this.drive) { if (current !== clean) return false; this.clear(); return true; } return !!this.url && current === clean && !past.length; },
   saveState() {
     clearTimeout(this.t);
-    // Un PDF abierto desde un sitio web se copia solo si se modifica
-    this.t = setTimeout(() => { if (doc.pages.length && !(this.url && current === clean && !past.length)) this.flush().catch(e => console.warn('Sin copia local', e)); }, 500);
+    this.t = setTimeout(() => { if (doc.pages.length && !this.skip()) this.flush().catch(e => console.warn('Sin copia local', e)); }, 500);
   },
   async flush() {
     const live = [...sources.values()], ok = this.allowed(), t = (await this.open()).transaction('s', 'readwrite'), o = t.objectStore('s'), q = o.get('state');
@@ -179,7 +180,7 @@ const Store = {
       if (!mine) { o.clear(); this.written.clear(); }
       for (const id of this.written) if (!sources.has(id)) { o.delete('src:' + id); this.written.delete(id); }
       for (const s of live) if (!this.written.has(s.id)) { o.put({ id: s.id, name: s.name, bytes: s.bytes, key: s.key }, 'src:' + s.id); this.written.add(s.id); }
-      o.put({ sid: this.sid, url: this.url, doc, pictures, docName, at: Date.now() }, 'state');
+      o.put({ sid: this.sid, url: this.url, drive: this.drive, doc, pictures, docName, at: Date.now() }, 'state');
     };
     t.onabort = t.onerror = () => this.written.clear();
   },
@@ -193,7 +194,8 @@ const Store = {
         const s = await this.run('readonly', o => o.get('src:' + id));
         const key = s.key || Reading.print(s.bytes); (await addSource(s.name, s.bytes, id)).key = key; // las copias de antes de 1.9.5 no traen huella
       }
-      Object.assign(pictures, st.pictures); this.url = st.url || ''; await start(st.doc.pages, st.docName, st.doc.forms, { num: st.doc.num, mark: st.doc.mark }); const last = [...sources.values()].filter(s => s.key).map(s => [s, Reading.find(s)]).filter(x => x[1]).sort((a, b) => b[1][2] - a[1][2])[0]; if (last) Reading.back(...last);
+      Object.assign(pictures, st.pictures); this.url = st.url || ''; this.drive = st.drive || null; await start(st.doc.pages, st.docName, st.doc.forms, { num: st.doc.num, mark: st.doc.mark }); if (this.drive) clean = ''; // solo se copió porque tenía cambios sin guardar
+      const last = [...sources.values()].filter(s => s.key).map(s => [s, Reading.find(s)]).filter(x => x[1]).sort((a, b) => b[1][2] - a[1][2])[0]; if (last) Reading.back(...last);
     } catch (e) { console.warn(e); toast('No pude recuperar ese documento. Ábrelo de nuevo.'); this.clear(); $('sBack').hidden = true; }
     busy();
   }
