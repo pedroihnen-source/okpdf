@@ -3,7 +3,7 @@
 const Touch = {
   on: matchMedia('(pointer:coarse)').matches || matchMedia('(any-pointer:coarse)').matches && navigator.maxTouchPoints > 1 && /iP(hone|ad|od)|Mac/.test(navigator.platform),
   ios: /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
-  pen: false, was: null, toProps: false, told: false,
+  keep: null, pen: false, was: null, toProps: false, told: false,
   finger: e => e.pointerType === 'touch' || e.pointerType === 'pen',
 
   init() {
@@ -14,7 +14,7 @@ const Touch = {
     $('viewer').addEventListener('touchmove', e => { if (Items.abort && e.cancelable) e.preventDefault(); }, { passive: false });
     // Los botones de letra y color no cierran el teclado ni la edición
     const box = $('props'); box.addEventListener('pointerdown', () => { this.toProps = true; }); box.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); }); document.addEventListener('pointerdown', e => { if (!e.target.closest('#props')) this.toProps = false; }, true);
-    $('thumbTip').textContent = 'Mantén presionada una página para moverla'; this.keyboard(); this.sideTip(); this.hold();
+    $('thumbTip').textContent = 'Mantén presionada una página para moverla'; this.keyboard(); this.hold(); this.glide();
   },
 
   /* Con el dedo, estas acciones esperan al toque completo: así deslizar mueve la página en vez de escribir en ella,
@@ -26,12 +26,34 @@ const Touch = {
     if (this.pen && e.pointerType === 'touch' && Items.tool !== 'select') { this.pan(e); return true; } // con Apple Pencil, la mano no dibuja: mueve la página
     return false;
   },
-  /* La página no se mueve hacia los lados con un dedo. A quien lo intente cuando la hoja no cabe se le dice, una vez, cómo ver el resto */
-  sideTip() {
-    let a = null; const v = $('viewer');
-    v.addEventListener('touchstart', e => { a = e.touches.length === 1 && Items.tool === 'select' ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
-    v.addEventListener('touchmove', e => { if (!a || e.touches.length !== 1 || Items.abort) return; const x = Math.abs(e.touches[0].clientX - a[0]), y = Math.abs(e.touches[0].clientY - a[1]); if (x < 50 || x < 2 * y) return; a = null; if (this.sided || v.scrollWidth <= v.clientWidth + 40) return; this.sided = true; toast('Para ir hacia los lados, usa dos dedos. Si tocas el porcentaje de abajo, la hoja se ajusta al ancho.', 6000); }, { passive: true });
+  /* Con la hoja agrandada (clase «free»), un dedo la mueve en cualquier dirección. Lo hace la app y no el navegador, para que
+     subir o bajar con el dedo algo inclinado no la corra de lado. Si la hoja tocada cabe en el ancho, solo sube y baja. */
+  glide() {
+    const v = $('viewer'); let stop = null;
+    v.addEventListener('touchstart', e => {
+      const moving = stop?.(); stop = null; if (moving) { this.at = null; this.waiting = false; } // tocar mientras se desliza solo la detiene
+      if (e.touches.length !== 1 || !v.classList.contains('free') || Items.abort || this.pinching || e.target.closest('.edit')) return;
+      const t0 = e.touches[0], id = t0.identifier, t = e.target, marked = String(getSelection()), x0 = t0.clientX, y0 = t0.clientY, r = t.closest('.page')?.getBoundingClientRect(), b = v.getBoundingClientRect(), side = !r || r.width > b.width + 2 || r.left < b.left - 1 || r.right > b.right + 1;
+      let way = null, x = 0, y = 0, left = v.scrollLeft, top = v.scrollTop, trail = [], raf = 0; const scale = Viewer.scale;
+      // De lado se llega hasta los bordes de la hoja tocada, aunque otra más ancha deje más espacio
+      const max = v.scrollWidth - v.clientWidth, pl = r ? r.left - b.left + left : 0, span = !r ? [0, max] : r.width + 16 > b.width ? [pl - 8, pl + r.width + 8 - v.clientWidth] : Array(2).fill(pl + (r.width - v.clientWidth) / 2), lo = Math.max(0, Math.min(left, span[0])), hi = Math.min(max, Math.max(left, span[1]));
+      const put = (l, p) => { const a = left, c = top; left = Math.max(lo, Math.min(hi, l)); top = Math.max(0, Math.min(v.scrollHeight - v.clientHeight, p)); if (way === 'all') v.scrollLeft = left; v.scrollTop = top; return a !== left || c !== top; };
+      const off = () => { t.removeEventListener('touchmove', move); t.removeEventListener('touchend', end); t.removeEventListener('touchcancel', off); };
+      const move = m => {
+        if (m.touches.length !== 1 || this.pinching || Items.abort || (!way && String(getSelection()) !== marked)) return off(); const q = m.touches[0]; if (q.identifier !== id) return off();
+        if (!way) { const dx = Math.abs(q.clientX - x0), dy = Math.abs(q.clientY - y0); if (Math.hypot(dx, dy) < 8) return; way = side && dx > dy * .6 ? 'all' : 'y'; if (way === 'all') this.keep = null; x = q.clientX; y = q.clientY; trail = [[performance.now(), x, y]]; return; }
+        if (m.cancelable) m.preventDefault(); put(left - (q.clientX - x), top - (q.clientY - y)); x = q.clientX; y = q.clientY; const now = performance.now(); trail.push([now, x, y]); while (trail.length > 2 && now - trail[0][0] > 90) trail.shift();
+      };
+      const end = () => {
+        off(); if (!way) return; const a = trail[0], z = trail.at(-1), ms = z[0] - a[0]; if (ms < 8 || performance.now() - z[0] > 70) return; let vx = way === 'all' ? (a[1] - z[1]) / ms : 0, vy = (a[2] - z[2]) / ms, last = performance.now(); if (Math.hypot(vx, vy) < .15) return;
+        const step = now => { const dt = Math.min(40, now - last); last = now; if (Viewer.scale !== scale || Math.abs(v.scrollTop - top) > 2 || Math.hypot(vx, vy) < .03 || (dt && !put(left + vx * dt, top + vy * dt))) { raf = 0; return; } const k = .998 ** dt; vx *= k; vy *= k; raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step);
+      };
+      stop = () => { off(); const was = !!raf; cancelAnimationFrame(raf); raf = 0; return was; }; t.addEventListener('touchmove', move, { passive: false }); t.addEventListener('touchend', end); t.addEventListener('touchcancel', off);
+    }, { passive: true });
+    for (const k of ['bPrev', 'bNext', 'bSide']) $(k).addEventListener('click', () => { stop?.(); stop = null; }, true);
   },
+  /* La forma de mover se decide antes del toque, así que se actualiza con cada cambio de tamaño */
+  room() { if (!this.on) return; const v = $('viewer'); v.classList.toggle('free', v.scrollWidth > v.clientWidth + 2); },
   /* Mientras se dibuja o se mueve algo, la página no se desliza. El oyente va en el elemento tocado porque al redibujar sale del documento */
   still(t) { const no = e => { if (Items.abort && e.cancelable) e.preventDefault(); }, off = () => { t.removeEventListener('touchmove', no); t.removeEventListener('touchend', off); t.removeEventListener('touchcancel', off); }; t.addEventListener('touchmove', no, { passive: false }); t.addEventListener('touchend', off); t.addEventListener('touchcancel', off); },
   tap(e) {
@@ -47,10 +69,10 @@ const Touch = {
   /* Tocar la página, una o más veces, nunca la corre de lado: tampoco cuando Safari elige una palabra y quiere mostrarla.
      Se exceptúa escribir, porque el texto tiene que quedar a la vista. */
   hold() {
-    let x = null, scale, until; const v = $('viewer');
-    document.addEventListener('touchstart', e => { x = e.touches.length === 1 && v.contains(e.target) ? v.scrollLeft : null; scale = Viewer.scale; until = Infinity; }, { passive: true, capture: true });
+    let scale, until; const v = $('viewer');
+    document.addEventListener('touchstart', e => { this.keep = e.touches.length === 1 && v.contains(e.target) ? v.scrollLeft : null; scale = Viewer.scale; until = Infinity; }, { passive: true, capture: true });
     document.addEventListener('touchend', () => { until = Date.now() + 900; }, { passive: true, capture: true });
-    v.addEventListener('scroll', () => { if (x === null || Date.now() > until || Viewer.scale !== scale || this.pinching || Items.editing || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return; if (v.scrollLeft !== x) v.scrollLeft = x; }, { passive: true });
+    v.addEventListener('scroll', () => { const x = this.keep; if (x === null || Date.now() > until || Viewer.scale !== scale || this.pinching || Items.editing || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return; if (v.scrollLeft !== x) v.scrollLeft = x; }, { passive: true });
   },
   /* iOS solo abre el teclado durante el toque; este campo lo sostiene mientras se lee la línea por corregir */
   holdKeys() { this.keys ??= document.body.appendChild(el('input', { className: 'keys', tabIndex: -1, ariaHidden: 'true' })); this.keys.focus({ preventScroll: true }); },

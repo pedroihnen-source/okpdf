@@ -8,7 +8,7 @@ const Viewer = {
     this.tio = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) paintThumb(e.target); }, { root: $('thumbs'), rootMargin: '400px 0px' }); Panel.init();
     v.addEventListener('scroll', () => this.track(), { passive: true });
     v.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); this.zoom(this.scale * Math.exp(-e.deltaY / 300), e); }, { passive: false });
-    let t, was = 0; new ResizeObserver(() => { if (v.clientWidth === was) return; was = v.clientWidth; clearTimeout(t); t = setTimeout(() => { if (this.fit && document.body.classList.contains('reading')) this.fitWidth(); }, 80); }).observe(v);
+    let t, was = 0; new ResizeObserver(() => { if (v.clientWidth === was) return; was = v.clientWidth; Touch.room(); clearTimeout(t); t = setTimeout(() => { if (this.fit && document.body.classList.contains('reading')) this.fitWidth(); }, 80); }).observe(v);
     $('bPrev').onclick = () => this.go(this.cur - 1); $('bNext').onclick = () => this.go(this.cur + 1);
     $('pnum').onchange = e => { const n = parseInt(e.target.value, 10); n >= 1 && n <= doc.pages.length ? this.go(n - 1) : this.track(true); };
     $('pnum').onfocus = e => e.target.select();
@@ -43,7 +43,7 @@ const Viewer = {
     Items.endEdit(); this.scale = s;
     for (const p of this.views.values()) p.layout();
     if (pr?.width) { const n = w.el.getBoundingClientRect(); v.scrollLeft += n.left + fx * n.width - r.left - ox; v.scrollTop += n.top + fy * n.height - r.top - oy; }
-    $('zVal').textContent = Math.round(s / (96 / 72) * 100) + '%'; $('zVal').title = this.isReal() ? 'Ajustar al ancho' : 'Volver al 100%'; $('zVal').setAttribute('aria-label', $('zVal').textContent + '. ' + $('zVal').title);
+    $('zVal').textContent = Math.round(s / (96 / 72) * 100) + '%'; $('zVal').title = this.isReal() ? 'Ajustar al ancho' : 'Volver al 100%'; $('zVal').setAttribute('aria-label', $('zVal').textContent + '. ' + $('zVal').title); Touch.room();
   },
   sync() {                          // llevar el DOM al estado de doc
     if (!doc.pages.length) return;
@@ -57,7 +57,7 @@ const Viewer = {
       if (box.children[i] !== w.el) box.insertBefore(w.el, box.children[i] || null);
       if (tb.children[i] !== t) tb.insertBefore(t, tb.children[i] || null);
     });
-    this.cur = Math.min(this.cur, doc.pages.length - 1); $('ptot').textContent = 'de ' + doc.pages.length; $('thumbTip').hidden = doc.pages.length < 2; this.track(true);
+    this.cur = Math.min(this.cur, doc.pages.length - 1); $('ptot').textContent = 'de ' + doc.pages.length; $('thumbTip').hidden = doc.pages.length < 2; this.track(true); Touch.room();
   },
   wireThumb(t, id) {
     const at = () => doc.pages.findIndex(q => q.id === id), moved = () => { this.go(at()); toast('Quedó como página ' + (at() + 1) + '. Puedes deshacerlo.'); }; t._id = id; t.title = 'Arrastra para cambiar el orden'; t.onclick = () => this.go(at());
