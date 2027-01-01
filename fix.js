@@ -1,5 +1,7 @@
 /* Corregir el texto original: se saca del contenido de la página el texto de esa línea y se escribe el nuevo encima. */
 const Fix = {
+  /* Correcciones del último archivo creado cuyo texto original no se pudo sacar */
+  left: 0, note() { return this.left ? (this.left === 1 ? 'En 1 corrección' : `En ${this.left} correcciones`) + ' el texto original quedó tapado, no eliminado: si es un dato privado, usa Tachar.' : ''; },
   async at(w, u) {
     const p = w.page, src = sources.get(p.src), used = p.items.find(i => i.fix && [i, null].some(k => { const [x, y, a, b] = k ? bounds(i) : i.fix.box, [px, py] = apply(inv(k ? i.m : i.fix.m), ...u); return px > x - 2 && px < x + a + 2 && py > y - 2 && py < y + b + 2; })); if (used) return Items.edit(w, used);
     src.lines ??= []; const pg = await (src.lines[p.i] ??= Word.readPage(src.pdf, p.i + 1)), vp = pg.page.getViewport({ scale: 1 }), [x, y] = apply(vp.transform, ...u), all = [...pg.runs, ...pg.ghost.map(r => ({ ...r, ghost: true }))].filter((r, i, l) => l.findIndex(q => q.op === r.op && q.x0 === r.x0) === i);

@@ -107,13 +107,15 @@ const Share = {
   native: null, // la app de Mac pone aquí su propia forma de compartir
   name: () => docName.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf',
   type: n => /\.epub$/i.test(n) ? 'application/epub+zip' : 'application/pdf',
+  pdf: b => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46,
   /* Un archivo tal como está: un ePub, o un libro de Lecturas recientes */
   async file(name, bytes) {
+    if (/\.pdf$/i.test(name) || this.pdf(bytes)) { bytes = await guarded('Preparando el envío', () => Reedit.seal(bytes), 'No pude preparar ese PDF para enviarlo. Ábrelo y usa Compartir.'); if (!bytes) return; }
     name = name.replace(/[\\/:*?"<>|]+/g, '-'); if (this.native && await this.native('any', name, bytes) !== false) return; const f = new File([bytes], name, { type: this.type(name) });
     try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; console.warn(e); } if (await deliver(name, bytes)) toast('Archivo descargado. Adjúntalo en tu correo o en WhatsApp.', 7000);
   },
   async send(to) {
-    if (!doc.pages.length || !$('busy').hidden) return; Notes.close(); const state = (Items.endEdit(), current), pw = oldPassword(), bytes = await guarded('Preparando el PDF para compartir', () => buildPdf(doc.pages, { fixed: true, password: pw })); if (!bytes) return;
+    if (!doc.pages.length || !$('busy').hidden) return; Notes.close(); const state = (Items.endEdit(), current), pw = oldPassword(), bytes = await guarded('Preparando el PDF para compartir', () => buildPdf(doc.pages, { fixed: true, password: pw })); if (!bytes) return; if (Fix.left) toast(Fix.note(), 9000);
     if (this.native && await this.native(to, this.name(), bytes) !== false) return;
     const file = new File([bytes], this.name(), { type: 'application/pdf' }), d = $('dShare'); let can = false; try { can = !!navigator.canShare?.({ files: [file] }); } catch { /* sin permiso en esta vista */ } if (to === 'wa' && /Mac/.test(navigator.platform)) can = false; /* WhatsApp no aparece en el menú Compartir del Mac */
     const app = { mail: 'tu correo', wa: 'WhatsApp', any: 'la app que elijas' }[to]; $('shH').textContent = to === 'mail' ? 'Enviar por correo' : to === 'wa' ? 'Enviar por WhatsApp' : 'Compartir'; $('shSys').hidden = !can; $('shOr').hidden = !can; $('shWeb').hidden = to === 'any' && can;

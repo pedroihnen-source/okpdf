@@ -183,7 +183,7 @@ const Book = {
   async open(name, bytes, key = Reading.print(bytes), copy = true, drive = null) {
     const book = await Epub.open(bytes), was = Reading.all()[key], i = was && book.spine[was[0]] ? was[0] : Math.max(0, book.spine.findIndex(s => !s.skip)), look = this.look(book); this.keep();
     await this.draw(book, look, i, was ? { at: was[1] } : { page: 0 }, true); // si el primer capítulo no se puede armar, lo que estaba abierto sigue ahí
-    Reading.now(); Focus.set(false); for (const s of sources.values()) s.pdf.loadingTask.destroy(); sources.clear(); doc = { pages: [], forms: {} }; past = []; future = []; current = clean = snap(); clearTimeout(Store.t); Viewer.sync(); Organizer.sync();
+    Reading.now(); Focus.set(false); for (const s of sources.values()) s.pdf.loadingTask.destroy(); sources.clear(); Shelf.cur = ''; doc = { pages: [], forms: {} }; past = []; future = []; current = clean = snap(); clearTimeout(Store.t); Viewer.sync(); Organizer.sync();
     this.name = book.title || name.replace(/\.epub$/i, ''); this.key = key; $('kTitle').textContent = this.name; this.trail = []; Home.pending = ''; Home.spot = 'lib'; $('kBack').hidden = true; this.toc(); this.enter(); this.keep();
     window.Shelf?.add({ key, name, title: this.name, kind: 'epub', bytes, drive }); if (copy) this.copy(name, bytes).catch(e => console.warn('Sin copia local', e)); if (was && (was[0] !== 0 || was[1])) toast('Sigues donde quedaste.'); else this.hint(); return true;
   },

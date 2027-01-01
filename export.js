@@ -61,6 +61,13 @@ const Reedit = {
     } catch (e) { console.warn('No se pudo recuperar lo editable', e); }
   }
 };
+/* Un archivo que sale de OKPDF para otra persona va sin los datos para seguir editándolo, que pueden traer de versiones antiguas el texto original de una corrección */
+Reedit.seal = async bytes => {
+  const text = (t, b) => { for (let i = 0; i < b.length; i += 1 << 20) if (new TextDecoder('latin1').decode(b.subarray(i, i + (1 << 20) + 8)).includes(t)) return true; }; if (!text('/OKPDF', bytes) || text('/Encrypt', bytes)) return bytes; // uno con contraseña sale tal como se guardó
+  const L = PDFLib, d = await L.PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false }), pages = d.getPages();
+  for (const page of pages) { const c = page.node.Contents(); for (const s of c instanceof L.PDFArray ? c.asArray().map(r => d.context.lookup(r)) : [c]) s?.dict?.delete(N('OKPDF')); const an = page.node.Annots(); if (an) for (let k = an.size() - 1; k >= 0; k--) if (an.lookup(k)?.get?.(N('OKPDF'))) an.remove(k); }
+  sweep(d, new Set(pages.map(p => p.ref))); return d.save({ rewrite: true, updateFieldAppearances: false, addDefaultPage: false });
+};
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32766) s += btoa(String.fromCharCode(...u.subarray(i, i + 32766))); return s; };
 
 async function drawItemsOn(d, page, items, cache, fixed) {
@@ -70,7 +77,9 @@ async function drawItemsOn(d, page, items, cache, fixed) {
     if (it.t === 'redact') continue; let k = it;
     if (it.fix) { // el fondo tapa además subrayados y, si es escaneado, la imagen de las letras
       const [x, y, w, h] = it.fix.box, L = PDFLib; page.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(...it.fix.m)); page.drawRectangle({ x, y, width: w, height: h, color: rgbOf(it.fix.bg) }); page.pushOperators(L.popGraphicsState());
-      k = { ...it, fix: { ...it.fix, ops: it.fix.gone ? [] : it.fix.ops, gone: undefined } };
+      const out = it.fix.gone || it.fix.out; if (!out) Fix.left++;
+      // El texto original (was) nunca va en el archivo: quedaría escondido, pero legible
+      k = { ...it, fix: { ...it.fix, ops: it.fix.gone ? [] : it.fix.ops, gone: undefined, was: undefined, look: undefined, ...(out && { out: true }) } };
     }
     kept.push(k);
   }
@@ -108,7 +117,7 @@ async function paintOn(d, page, items, cache) {
 /* El archivo que aporta más páginas se edita en su lugar (conserva formulario, marcadores y metadatos);
    las demás páginas se copian con su formulario ya fijado. */
 async function buildPdf(pages, { extract = false, flatten = false, fixed = flatten, password, dpi } = {}) {
-  const L = PDFLib, count = {}; for (const p of pages) count[p.src] = (count[p.src] || 0) + 1;
+  Fix.left = 0; const L = PDFLib, count = {}; for (const p of pages) count[p.src] = (count[p.src] || 0) + 1;
   const baseId = Object.keys(count).sort((a, b) => count[b] - count[a])[0], base = await libDoc(sources.get(baseId), flatten), orig = base.getPages(), used = new Set(), flat = {}, cache = {}, out = [];
   for (let p of pages) {
     let page;
@@ -128,7 +137,7 @@ async function buildPdf(pages, { extract = false, flatten = false, fixed = flatt
   await base.flush();
   if (removed.length) forget(base, removed);
   if (extract) for (const k of ['Outlines', 'Names', 'OpenAction', 'PageLabels']) base.catalog.delete(N(k));
-  if (!same) sweep(base, new Set(out.map(p => p.ref)));
+  if (!same || pages.some(p => p.items.some(i => i.fix))) sweep(base, new Set(out.map(p => p.ref)));
   const write = x => x.save({ rewrite: true, updateFieldAppearances: false, addDefaultPage: false }), zones = new Map(); pages.forEach((p, i) => { const z = p.items.filter(k => k.t === 'redact'); if (z.length) zones.set(i, z); });
   let final = base; if (zones.size) final = await Redact.apply(await write(base), zones);
   if (dpi) await shrink(final, dpi);
@@ -192,15 +201,18 @@ async function deliver(name, data) {
   const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
 }
 async function guarded(msg, fn, fail = 'No pude crear el PDF. Tus cambios siguen en pantalla.') { Items.endEdit(); busy(msg); await tick(); try { return await fn(); } catch (e) { console.error(e); toast(fail, 7000); } finally { busy(); } }
-const oldPassword = () => [...new Set(doc.pages.map(p => p.src))].map(s => sources.get(s).password).find(Boolean);
+const oldPassword = (pages = doc.pages) => [...new Set(pages.map(p => p.src))].map(s => sources.get(s).password).find(Boolean);
 const sizeOf = n => n > 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
 async function save({ copy = false, ...opts } = {}) {
   if (!doc.pages.length || !$('busy').hidden) return; Notes.close();
   const state = (Items.endEdit(), current), pw = 'password' in opts ? opts.password : oldPassword(), gone = doc.pages.reduce((n, p) => n + p.items.filter(i => i.t === 'redact').length, 0);
   const bytes = await guarded('Preparando tu PDF', () => buildPdf(doc.pages, { ...opts, password: pw })); if (!bytes) return;
   const tail = opts.dpi ? ' liviano' : ' editado', how = await deliver(docName + (docName.endsWith(tail) ? '' : tail) + '.pdf', bytes, { main: !copy }); if (!how) return; Reading.saved(bytes);
-  clean = state; Store.saveState(); const was = [...new Set(doc.pages.map(p => p.src))].reduce((n, s) => n + sources.get(s).bytes.length, 0);
-  toast([opts.dpi ? (bytes.length < was * .95 ? `PDF guardado: pesaba ${sizeOf(was)} y quedó en ${sizeOf(bytes.length)}.` : `PDF guardado (${sizeOf(bytes.length)}). Ya venía liviano: no había mucho que reducir.`) : 'PDF guardado.', pw && 'Pide contraseña para abrirse.', gone && (gone === 1 ? 'La zona tachada se eliminó de verdad en ese archivo.' : `Las ${gone} zonas tachadas se eliminaron de verdad en ese archivo.`), how !== 'over' && 'El original no se modificó.'].filter(Boolean).join(' '), gone || opts.dpi ? 8000 : 4200);
+  const changed = state !== clean || opts.password || Shelf.items.some(x => x.edited && x.key === Shelf.now()?.key); clean = state; Store.saveState();
+  // La lista del inicio se queda con lo guardado, no con el original: si después se abre o se envía desde ahí, sale con los cambios
+  if (changed) await Shelf.saved(() => opts.dpi || opts.fixed && !pw ? buildPdf(doc.pages, { password: pw, fixed: !!pw && opts.fixed }) : bytes, !!pw);
+  const was = [...new Set(doc.pages.map(p => p.src))].reduce((n, s) => n + sources.get(s).bytes.length, 0);
+  toast([opts.dpi ? (bytes.length < was * .95 ? `PDF guardado: pesaba ${sizeOf(was)} y quedó en ${sizeOf(bytes.length)}.` : `PDF guardado (${sizeOf(bytes.length)}). Ya venía liviano: no había mucho que reducir.`) : 'PDF guardado.', pw && 'Pide contraseña para abrirse.', gone && (gone === 1 ? 'La zona tachada se eliminó de verdad en ese archivo.' : `Las ${gone} zonas tachadas se eliminaron de verdad en ese archivo.`), Fix.note(), how !== 'over' && 'El original no se modificó.'].filter(Boolean).join(' '), gone || opts.dpi || Fix.left ? 8000 : 4200);
 }
 function saveOptions() {
   if (!doc.pages.length) return; const d = $('dSave'), f = d.querySelector('form'); $('svP').value = oldPassword() || ''; $('svS').checked = false; $('svP').type = 'password'; f.q.value = '0'; $('svE').checked = true;
@@ -218,10 +230,10 @@ async function printPdf() {
     box.append(el('style', { textContent: rule })); task.destroy(); busy(); addEventListener('afterprint', () => { for (const m of box.querySelectorAll('img')) URL.revokeObjectURL(m.src); box.replaceChildren(); }, { once: true }); window.print();
   }, 'No pude preparar la impresión.');
 }
-async function exportPages(pages, name) { const b = await guarded('Extrayendo páginas', () => buildPdf(pages, { extract: true })); if (b && await deliver(name, b)) toast('Extracto guardado'); }
+async function exportPages(pages, name) { const pw = oldPassword(pages), b = await guarded('Extrayendo páginas', () => buildPdf(pages, { extract: true, password: pw })); if (b && await deliver(name, b)) toast('Extracto guardado.' + (pw ? ' Pide la misma contraseña del documento.' : '') + (Fix.left ? ' ' + Fix.note() : '')); }
 async function exportSplit(groups) {
-  const z = await guarded('Dividiendo', async () => { const files = []; for (const [i, g] of groups.entries()) { busy('Dividiendo', i, groups.length); await tick(); files.push([`${docName} - ${g.length > 1 ? 'páginas ' + (g[0] + 1) + '-' + (g.at(-1) + 1) : 'página ' + (g[0] + 1)}.pdf`.replace(/[\\/:*?"<>|]+/g, '-'), await buildPdf(g.map(k => doc.pages[k]), { extract: true })]); } return files; });
-  if (z && await deliver(z.length > 1 ? docName + ' dividido.zip' : z[0][0], z.length > 1 ? zip(z) : z[0][1])) toast('Listo');
+  const z = await guarded('Dividiendo', async () => { const files = []; for (const [i, g] of groups.entries()) { busy('Dividiendo', i, groups.length); await tick(); files.push([`${docName} - ${g.length > 1 ? 'páginas ' + (g[0] + 1) + '-' + (g.at(-1) + 1) : 'página ' + (g[0] + 1)}.pdf`.replace(/[\\/:*?"<>|]+/g, '-'), await buildPdf(g.map(k => doc.pages[k]), { extract: true, password: oldPassword(g.map(k => doc.pages[k])) })]); } return files; });
+  if (z && await deliver(z.length > 1 ? docName + ' dividido.zip' : z[0][0], z.length > 1 ? zip(z) : z[0][1])) toast(oldPassword() ? 'Listo. Los archivos piden la misma contraseña del documento.' : 'Listo');
 }
 /* ZIP sin compresión (los PDF ya vienen comprimidos) */
 function zip(files) {
