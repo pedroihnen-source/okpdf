@@ -222,4 +222,13 @@ dialog{margin-bottom:0;border-radius:28px 28px 0 0;width:100%;max-width:100%;pad
 @media(max-width:480px){.hero{height:min(33vh,300px)}}
 @media(max-width:480px) and (max-height:700px){.hero{height:25vh}h1{font-size:36px}.say{gap:12px}.touch dialog h2{margin-bottom:8px}}
 @media(max-height:500px){.touch #toolset button{height:40px;min-width:46px;padding:4px 8px}.touch #toolset button span{display:none}.touch #tools,.touch #orgbar{margin-top:5px}.touch #orgbar button{height:44px;min-height:44px}.touch #sigC{width:min(100%,calc((100dvh - 215px)*2.6));margin:auto}.touch dialog{padding:14px 20px;max-height:calc(var(--vh,100dvh) - 12px)}.touch dialog h2{font-size:20px;margin-bottom:8px}.touch #find{top:calc(env(safe-area-inset-top) + 112px)}}
+/* Vista nocturna (night.js): el blanco queda gris muy oscuro y el negro, gris claro; el giro de tono conserva los colores. Las fotos van aparte, sin invertir */
+:root.night.night{color-scheme:dark}
+.night .page{background:#1f1f1f;box-shadow:0 0 0 1px #ffffff12}
+.night .page>:is(canvas:not(.photos),svg.ov,.forms,.links,.edit){filter:invert(.88) hue-rotate(180deg)}
+.night .page>svg.hl{filter:invert(1) hue-rotate(180deg);mix-blend-mode:screen}.night .mk{mix-blend-mode:normal}
+.page>canvas.photos{inset:auto;pointer-events:none}.night .photos{filter:brightness(.85)}html:not(.night) .photos{display:none}
+.night #thumbs .ph{filter:brightness(.72)}
+#fNight{min-width:48px;justify-content:center}
+@media(max-width:480px){#bNight{display:none}} /* en un teléfono no cabe: está en Más y en Leer */
 .howto{margin:0;background:#ffffff14;border-radius:18px;padding:14px 18px;font-size:15px;line-height:1.45;color:#c9ccd8}.howto b{color:#fff}dialog.ready p{overflow-wrap:anywhere}

@@ -99,7 +99,7 @@ class PageView {
   hide() {
     if (!this.on) return; if (this.el.contains(document.activeElement)) return;
     this.on = false; this.gen++; clearTimeout(this.wait); this.task?.cancel(); this.textLayer?.cancel(); this.texts = null;
-    const c = this.el.querySelector('canvas'); if (c) c.width = c.height = 0;
+    for (const c of this.el.querySelectorAll('canvas')) c.width = c.height = 0; this.photos = null;
     for (const n of this.el.querySelectorAll('canvas,.textLayer,.forms,.links,.mk')) n.remove(); this.pdf?.cleanup();
   }
   destroy() { this.hide(); this.gen++; Viewer.io.unobserve(this.el); this.el.remove(); }
@@ -110,9 +110,11 @@ class PageView {
       this.setViewport(); this.drawItems(); const vp = this.vp;
       const dpr = Math.min(devicePixelRatio || 1, Math.sqrt((Touch.on ? 8e6 : 16e6) / (vp.width * vp.height)));
       const c = el('canvas', { width: Math.ceil(vp.width * dpr), height: Math.ceil(vp.height * dpr) });
-      this.task?.cancel(); this.task = this.pdf.render({ canvas: c, viewport: vp, transform: [c.width / vp.width, 0, 0, c.height / vp.height, 0, 0], annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS });
+      const night = Night.on; if (night) this.pdf.imageCoordinates = null; // PDF.js las mide una sola vez y quedarían con el giro anterior
+      this.task?.cancel(); this.task = this.pdf.render({ canvas: c, recordImages: night, viewport: vp, transform: [c.width / vp.width, 0, 0, c.height / vp.height, 0, 0], annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS });
       await this.task.promise; if (stale()) return;
-      this.el.querySelector('canvas')?.remove(); this.el.prepend(c);
+      for (const n of this.el.querySelectorAll('canvas')) n.remove(); this.el.prepend(c);
+      this.photos = night && Night.on ? Night.photos(c, this.task.imageCoordinates || this.pdf.imageCoordinates) : null; if (this.photos) c.after(this.photos);
       const [content, annots] = await Promise.all([pageText(this.page), this.pdf.getAnnotations()]); if (stale()) return;
       for (const n of this.el.querySelectorAll('.textLayer,.forms,.links')) n.remove();
       const box = el('div', { className: 'textLayer' }); box.style.setProperty('--total-scale-factor', vp.scale * vp.userUnit || vp.scale);
@@ -124,7 +126,7 @@ class PageView {
       this.buildOverlays(annots); Finder.mark(this);
     } catch (e) { if (e.name !== 'RenderingCancelledException' && e.name !== 'AbortException' && !stale()) { console.warn(e); this.el.setAttribute('data-error', '1'); if (!Viewer.told) { Viewer.told = true; toast('No pude mostrar una página. Detalle: ' + String(e.message || e.name).slice(0, 120), 12000); } } }
   }
-  canvasAfter(n) { this.el.querySelector('canvas').after(n); }
+  canvasAfter(n) { (this.photos || this.el.querySelector('canvas')).after(n); }
   /* Capas en la orientación original de la página; el giro del usuario se aplica con CSS */
   layer(cls) {
     const b = this.pdf.getViewport({ scale: Viewer.scale }), n = el('div', { className: cls }); n.style.width = b.width + 'px'; n.style.height = b.height + 'px';

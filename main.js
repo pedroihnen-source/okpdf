@@ -8,7 +8,7 @@ const Main = {
   }
 };
 addEventListener('DOMContentLoaded', async () => {
-  Touch.init(); Viewer.init(); Items.init(); Signature.init(); Organizer.init(); Finder.init(); Marks.init(); Stamps.init(); Notes.init(); Menu.init(); Ask.init(); Focus.init();
+  Touch.init(); Viewer.init(); Items.init(); Signature.init(); Organizer.init(); Finder.init(); Marks.init(); Stamps.init(); Notes.init(); Menu.init(); Ask.init(); Focus.init(); Night.init();
   const ready = Main.ready = Metrics.init();
   const pick = append => { const go = () => Main.choose(append); append ? go() : Home.leave(go); };
   $('bOpen').onclick = $('sOpen').onclick = () => pick(false);
